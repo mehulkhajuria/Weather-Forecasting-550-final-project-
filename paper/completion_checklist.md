@@ -57,4 +57,6 @@ $env:ARTIFACT_NODE_MODULES = Join-Path $docRuntime 'node/node_modules'
 & (Join-Path $docRuntime 'node/bin/node.exe') presentation/build_slides.mjs
 ```
 
-The builder writes an editable candidate and slide renders under `presentation/.build`, plus the final deck, notes, and slide PDF. Optional `PRESENTATION_SKILL_DIR` and `ARTIFACT_PYTHON` enable the supplied package/layout finalizer; the authoring session used that validation in addition to visual review. Set `PPTX_OUTPUT` to a new filename when rerunning the finalizer, since it preserves existing output files. No acquisition or training dependency is changed.
+The builder writes an editable candidate and slide renders under `presentation/.build`, plus the final deck, notes, and slide PDF. On this Windows runtime the optional native PDF renderer lacks a Web Worker, so the preview PDF uses the exact reviewed slide images; the PPTX remains editable. The fallback uses ReportLab in the supplied document Python. Set `ARTIFACT_PYTHON` and `ARTIFACT_FONT_DIR` when that Python or the Arial font files are in a different location.
+
+Optional `PRESENTATION_SKILL_DIR` enables the supplied package/layout finalizer; the authoring session used that validation, successful re-import, and visual review of every slide. Set `PPTX_OUTPUT` to a new filename when rerunning the finalizer, since it preserves existing output files. Validation receipts stay privately under `paper/.build`, outside the final deck folder. No acquisition or training dependency is changed.
