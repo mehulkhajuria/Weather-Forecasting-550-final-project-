@@ -1,0 +1,271 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[margin=0.72in,columnsep=0.25in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{times,amsmath,amssymb,graphicx,booktabs,array,xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks,breaklinks]{hyperref}
+\usepackage{url}
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\a\do\b\do\c\do\d\do\e\do\f\do\g\do\h\do\i\do\j\do\k\do\l\do\m\do\n\do\o\do\p\do\q\do\r\do\s\do\t\do\u\do\v\do\w\do\x\do\y\do\z\do\0\do\1\do\2\do\3\do\4\do\5\do\6\do\7\do\8\do\9}
+\definecolor{pending}{RGB}{145,45,40}
+\newcommand{\pending}[1]{\textcolor{pending}{\textbf{[PENDING: #1]}}}
+\newcommand{\pd}{\textcolor{pending}{\textbf{Pending}}}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{2em}
+\title{\vspace{-1.4em}Fourier-Based Weather Prediction by Combining\\Satellite Imagery and Numerical Observations}
+\author{Angelo Tolentino \qquad Mehul Khajuria \qquad Veda Yakkali\\Rutgers University--New Brunswick}
+\date{Research draft, November 28, 2026\\\small Dataset verified; model training and evaluation results pending}
+\begin{document}
+\maketitle
+\begin{abstract}
+We investigate whether numerical station observations improve regional precipitation forecasting more effectively through a learned precipitation overlay than through direct feature concatenation with satellite imagery. The proposed two-stage system first predicts future precipitation from historical station-derived fields, then supplies these predictions to a two-dimensional Fourier neural operator alongside historical infrared satellite images. A completed, reproducible data pipeline aligns GOES-19 ABI Band 13 imagery, Iowa Environmental Mesonet ASOS observations from two stations, and NOAA MRMS hourly precipitation over New Jersey and nearby areas. Across August--October 2026, all 2,208 hourly issuance times were attempted; 2,123 examples were retained and 85 were excluded with recorded reasons. Each example contains three historical observations on a shared $32\times32$ grid and separate one-hour rainfall targets ending at $+1$ and $+3$ hours. Numerical validity is 79.06\%, with explicit masks; retained satellite inputs and targets are fully valid. We specify matched satellite-only, direct-fusion, learned-overlay, numerical-only, and causally valid reference comparisons. Chronological evaluation and forward-chained numerical predictions are required to avoid temporal and in-sample overlay leakage. Data validation is complete; model performance, the benefit of the overlay, and the final experimental conclusion remain pending.
+\end{abstract}
+
+\section{Introduction}
+Short-term precipitation forecasts support decisions that depend on both rainfall location and timing, including travel, outdoor operations, and preparation for localized flooding. Predicting rainfall a few hours ahead is difficult because cloud systems evolve while they move, and similar cloud-top appearances can accompany different surface rainfall conditions. An observation-based model must therefore learn more than the displacement of visible structures. Infrared imagery supplies spatial context, while surface observations describe local thermodynamic and near-surface conditions that are not directly measured by a cloud-top image.
+
+Fourier-based neural architectures offer a useful way to represent broad spatial interactions. The Fourier neural operator (FNO) parameterizes spatial mixing through learned spectral operations \citep{li2021fno}. Adaptive Fourier neural operators (AFNOs) extend Fourier-domain mixing in a different architecture \citep{guibas2022afno}, and FourCastNet applies AFNO to global weather forecasting \citep{pathak2022fourcastnet}. These developments motivate a regional experiment, but they do not establish that a small, sparse-observation dataset will yield useful precipitation forecasts. Our planned satellite model uses a 2D FNO; it is not an implementation of FourCastNet or evidence that its published performance transfers to this setting.
+
+Our central question is: \emph{does a numerical model's predicted precipitation overlay improve satellite-based forecasting beyond directly appending the same numerical observations?} A satellite-only comparison tests the value of adding numerical information, while a direct-feature comparison is necessary to isolate the value of the two-stage representation itself. Without that control, an improvement could reflect access to additional measurements rather than the overlay design.
+
+The completed contribution is the data-engineering foundation: source acquisition, causal input selection, geospatial alignment, future-label construction, masks, complete study-period coverage accounting, and reproducible validation. The experimental contribution remains a hypothesis: a numerical predictor may compress sparse local observations into a precipitation-oriented spatial representation that helps a satellite FNO. We specify an evaluation protocol that can test that hypothesis without allowing the numerical model to supply overfit training predictions to the second stage. No forecasting improvement is claimed in this draft.
+
+\section{Related Work}
+\paragraph{Fourier operators.}
+Li et al. \citep{li2021fno} formulate FNO layers with kernels learned in Fourier space for mappings between fields. This motivates spectral spatial mixing, while our fixed-grid prediction task does not test operator generalization across resolutions. Guibas et al. \citep{guibas2022afno} introduce adaptive spectral token mixing for vision transformers; AFNO and the conventional FNO should not be treated as interchangeable model names. FourCastNet \citep{pathak2022fourcastnet} demonstrates AFNO-based forecasting using dense gridded atmospheric reanalysis. Our inputs instead comprise regional infrared images and fields derived from only two surface stations, with different coverage, temporal scale, and information content.
+
+\paragraph{Satellite precipitation estimation.}
+Johncox et al. \citep{johncox2025goes} use FNO with GOES-R observations for hourly precipitation retrieval in the Southern Great Plains. This is particularly relevant evidence that satellite observations can be processed with Fourier operators. However, retrieval estimates contemporaneous precipitation; our labels are future one-hour accumulations. We also use a single infrared channel and sparse station inputs rather than adopting their full input configuration. Their retrieval results cannot serve as our forecasting baseline scores.
+
+\paragraph{Multisensor forecasting datasets and models.}
+SEVIR \citep{veillette2020sevir} provides aligned satellite, radar, and lightning sequences for storm-centered learning. Its alignment methodology motivates careful source synchronization, but its radar vertically integrated liquid variable is not the hourly accumulation target used here. SEVIR is related work, not an alternative dataset substituted into our experiment. MetNet-3 \citep{andrychowicz2023metnet} combines dense and sparse observations and uses learned densification for observation-based forecasting. It supports the motivation for multimodal inputs while differing substantially from our two-station interpolation and small regional study. NowcastNet \citep{zhang2023nowcastnet} combines physical evolution with conditional generative learning for radar-based precipitation nowcasting. Unlike that radar-history setting, our present predictor contract includes no historical MRMS field.
+
+\paragraph{Sparse observations and our distinction.}
+Latent-EnSF \citep{si2025latent} addresses sparse-observation data assimilation through latent representations and ensemble score filtering. It illustrates an alternative treatment of sparsity rather than establishing the efficacy of a precipitation-overlay FNO. Our experiment is narrower: hold observations, targets, splits, and satellite backbone consistent while comparing raw numerical channels with predicted rainfall channels. The learned overlay is evaluated as an intermediate forecast representation, not as new measured weather information or a physical assimilation analysis.
+
+\section{Dataset and Data Acquisition}
+\subsection{Study domain and data contract}
+The study interval is August 1, 2026 at 00:00 UTC through November 1, 2026 at 00:00 UTC, exclusive. This defines $92\times24=2,208$ possible hourly issuances. The domain spans $39.2$--$41.2^\circ$N and $75.3$--$73.0^\circ$W. A regular latitude/longitude grid contains 32 nodes in each dimension, including the domain boundaries; row zero is north and columns increase eastward. This geographic grid has approximately 7.2 km north--south and 6.3 km east--west spacing near its center, rather than uniform distance in both directions. Figure~\ref{fig:region} locates the stations and domain.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{figures/region.pdf}
+\caption{Study domain and actual station coordinates from cached observations: TTN $(40.2768,-74.8159)$ and EWR $(40.6827,-74.1693)$. Dots show every fourth grid node for readability. State outlines: U.S. Census Bureau 2025 cartographic boundaries \citep{census}. The numerical grid is supported by two stations, not measurements at each node.}\label{fig:region}
+\end{figure}
+
+At issuance $t$, historical input ticks are $t-2$ h, $t-1$ h, and $t$. Targets correspond to $h\in\{1,3\}$ and represent
+\begin{equation}
+Y_{t,h}(p)=\int_{t+h-1\mathrm{h}}^{t+h}r(p,s)\,ds,
+\end{equation}
+where $p$ is a grid node and $r$ denotes rainfall rate. Thus the second target covers $(t+2\mathrm{h},t+3\mathrm{h}]$ and is \emph{not} a three-hour cumulative amount. Source acquisition extends across the study boundaries to include July 31 history and November 1 targets through 02:00 UTC for the last issuance.
+
+\begin{table}[t]
+\caption{Delivered tensor contract, $N=2,123$. Matching Boolean masks accompany all physical tensors; invalid numerical entries are zero placeholders.}\label{tab:tensors}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{.20\columnwidth}p{.36\columnwidth}p{.38\columnwidth}@{}}
+\toprule
+Array & Shape & Physical meaning\\\midrule
+$X_{\rm goes}$ & $(N,3,1,32,32)$ & C13 brightness temperature, K\\
+$X_{\rm num}$ & $(N,3,5,32,32)$ & $^\circ$C, $^\circ$C, \%, m s$^{-1}$, hPa\\
+$Y_{\rm rain}$ & $(N,2,32,32)$ & One-hour rainfall, mm; ends at $+1$ h, $+3$ h\\
+Coordinates & $(32,32)$ each & Latitude/longitude, degrees\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Products, acquisition, and caching}
+GOES-19 ABI-L2-CMIPC Band 13 cloud and moisture imagery supplies infrared brightness temperature in Kelvin from the public NOAA archive \citep{noaagoes}. Station observations are obtained from the IEM ASOS/METAR CSV service \citep{iemasos} for TTN and EWR. Rainfall supervision is NOAA MRMS \texttt{MultiSensor\_QPE\_01H\_Pass2}, accessed through IEM's historical MRMS archive \citep{mrms,iemarchive}. These are the actual products in the delivered dataset; solar irradiance, discussed in the proposal, is not included.
+
+The collector requests station data in chunks of at most eight days and schedules satellite and MRMS source hours in bounded daily batches with at most four worker processes. Successfully validated cached files are reused. Source journals retain failed requests and unavailable files across interruptions; bounded retries honor backoff and server rate-limit instructions. The source-hour journal records 4,420 unique source-hour requests, 4,375 successful and 45 unavailable. This request accounting differs from sample accounting: one unavailable raw source can affect several overlapping examples, and quality or causal selection can reject further issuances. Per-sample provenance records source URLs, file paths, actual observation/scan times, publication times, and target validity times \citep{projectdata}.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/pipeline.pdf}
+\caption{Completed data pipeline. Historical GOES and ASOS fields become predictors; future MRMS fields become labels only. Common coordinates do not make sparse station interpolation equivalent to a dense atmospheric analysis.}\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Causal station selection and spatial representation}
+The ordered numerical features are temperature, dew point, relative humidity, wind speed, and mean sea-level pressure. The parser converts Fahrenheit to Celsius and knots to meters per second, retains humidity in percent and pressure in hPa, applies basic physical range checks, and preserves missing observations. At each historical tick $\tau$, the latest report from each station must lie in $[\tau-90\mathrm{min},\tau-10\mathrm{min}]$. This is past-only selection, not interpolation using later records. A newer incomplete report is not silently completed with future measurements.
+
+Available feature $k$ at station $s$ is mapped to grid node $p$ by inverse-distance weighting:
+\begin{align}
+x_k(p,\tau)&=\frac{\sum_s w_s(p)m_{s,k,\tau}z_{s,k,\tau}}{\sum_s w_s(p)m_{s,k,\tau}},\\
+w_s(p)&=\frac{\mathbf{1}[d_{s,p}\le110\,\mathrm{km}]}{\max(d_{s,p},1\,\mathrm{km})^2}.
+\end{align}
+when the denominator is positive. Otherwise the output is invalid and stored as zero with a false mask. Here $m$ indicates an available valid feature, $z$ is its station value, and $d$ is great-circle distance. Validity is feature-specific. The resulting maps are station-conditioned spatial representations; they do not provide 1,024 independent atmospheric observations, reconstruct vertical structure, or constitute numerical weather prediction/reanalysis.
+
+IEM records observation times but does not supply historical receipt times for this extraction. The ten-minute reporting delay is therefore an explicit retrospective availability assumption, not evidence that each report arrived within ten minutes. An operational forecast study would require receipt-aware observations or a separately justified latency audit.
+
+\subsection{Satellite geometry, timing, and quality}
+For each historical tick, the selected GOES scan starts no later than that tick, is no more than 20 minutes old, and has an S3 publication timestamp no later than the tick. Selection therefore uses both scan time and recorded archive publication time. The fixed-grid geostationary projection is reconstructed from the NetCDF projection metadata and used to map the common latitude/longitude nodes into satellite image coordinates. Brightness temperatures are bilinearly sampled; all four contributing pixels must have DQF equal to zero and valid values. The builder rejects histories whose minimum frame-valid fraction is below its existing 80\% threshold. Actual retained frames have 100\% validity; this is a measured property of the retained data, not a claim that the configured acceptance threshold is 100\%.
+
+\subsection{MRMS decoding and future labels}
+Gzipped GRIB2 products are decoded with ecCodes. Checks cover geographic geometry, latitude/longitude endpoints and increments, scan flags, valid time, and exact NOAA local product identity: centre 161, discipline 209, category 6, parameter 37. Because ecCodes labels this local parameter's units as \texttt{unknown}, millimeter units are established from that identity and NOAA's product table \citep{mrms}, rather than inferred from array magnitudes. Missing/sentinel or negative precipitation values are masked. Nearest-neighbor sampling places the hourly accumulation on the same grid as the inputs; it is not an area-conservative remapping. The two required product-end times must equal $t+1$ h and $t+3$ h exactly. Pass2 is delayed, quality-controlled data and is used only as retrospective supervision.
+
+\subsection{Coverage and composition}
+All 2,208 candidate issuances were attempted. The delivered archive contains 2,123 usable examples (96.15\%); 85 (3.85\%) were excluded, with no unattempted hours. Table~\ref{tab:coverage} and Figure~\ref{fig:coverage} account for the exclusions. Retained issuances extend from August 1 at 00:00 UTC through October 31 at 23:00 UTC, with 16 explicitly recorded missing intervals. No adjacent future input or fabricated rainfall was substituted.
+
+\begin{table}[t]
+\caption{Complete issuance accounting. Multiple rejected hours may depend on one unavailable source product.}\label{tab:coverage}
+\centering\small
+\begin{tabular}{@{}lr@{}}\toprule
+Outcome & Hours\\\midrule
+Retained & 2,123\\
+Unavailable MRMS targets & 53\\
+Unavailable causal GOES histories & 8\\
+GOES quality filtering & 24\\\midrule
+Total attempted / possible & 2,208 / 2,208\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.94\textwidth]{figures/coverage.pdf}
+\caption{Every requested hourly issuance, plotted from the verified coverage records. Each cell is one day/hour pair. The gray final September column is not a calendar day. Quality exclusions occur August 22 and August 29--September 4; causal GOES exclusions occur September 22; MRMS exclusions occur October 6--11. The manifest contains exact interval endpoints and hourly reasons.}\label{fig:coverage}
+\end{figure*}
+
+A rainy example has at least one positive valid pixel in either target map; a dry example requires every target cell to be valid and zero. This definition gives 923 rainy and 1,200 dry samples, and is distinct from any event-intensity threshold used for CSI. Numerical cell validity is 79.06\%; invalid entries include both missing station values and locations outside the interpolation radius. Temperature, dew point, and humidity each have 80.24\% validity, wind 80.23\%, and pressure 74.33\%. GOES and target masks are 100\% valid among retained examples. Figure~\ref{fig:composition} shows composition and feature coverage. The observed input and label example in Figure~\ref{fig:weather} is drawn directly from the unchanged NPZ; it is not a forecast demonstration.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.84\textwidth]{figures/composition.pdf}
+\caption{Retained sample composition and numerical mask coverage. Rainy means any positive target cell across the two horizons, not a meteorologically independent storm. These are dataset statistics, not predictive performance.}\label{fig:composition}
+\end{figure*}
+
+\subsection{Episode grouping for evaluation}
+Continuous-study episode labels are generated retrospectively from the targets. Any positive valid target pixel starts or continues an episode; only 24 consecutive hourly samples with fully valid zero targets terminate one. Missing hours cannot establish dry separation, so an episode may bridge an uncertain gap. This produces 13 precipitation episodes, without establishing 13 statistically independent storms. The 39 dry calendar labels are bookkeeping groups, not independently verified dry events. Original identifiers for the 12 handpicked periods are preserved for the 72 regression samples, while continuous episode IDs are stored separately so a split does not divide an episode at a legacy-period boundary. None of these target-derived IDs may be used as predictor features.
+
+\section{Data Validation and Quality Assurance}
+\subsection{Tests and source checks}
+The offline test suite was rerun for this draft and all 57 tests passed with warnings treated as errors. It checks parsing, units, missing values, timestamp alignment, future-label placement, geometry, causal input constraints, dataset shapes, and longer-period boundary handling. These are software/data integrity checks, not measurements of forecast accuracy.
+
+The recorded independent raw-alignment verification contains 12,924 point checks: 6,468 GOES comparisons across 2,156 referenced raw files and 6,456 MRMS comparisons across 2,152 files. It checks three locations per retained raw source, not every image pixel or all rejected products. GOES checks use an independent CF projection at the declared unrounded grid nodes, verify exported float32 coordinates, and independently evaluate contributing-pixel DQF and bilinear arithmetic with a 0.002 K tolerance. MRMS checks compare native ecCodes neighbors with the decoded/resampled target, allowing a 1 m distance tie tolerance. Neighbor indices may be reused only when both validated grid geometry and target coordinates match; each raw file supplies its own actual values. This provides a separate alignment check, though not an independent assessment of sensor measurement error or rainfall ground truth.
+
+\subsection{Regression, loading, and reproducibility}
+The archived 12-sample pilot and 72-sample reference are recorded as unchanged after full-period assembly. Comparisons include values, masks, feature order, issuance and source/target times, and original period IDs. The full dataset remains chronologically ordered with unique issuance timestamps. Historical station selection and GOES publication timestamps are checked against each input cutoff, and target ends against the two prescribed horizons. Boundary histories and targets are requested outside the study interval as required. These checks prevent accidental chunk-boundary truncation and future-label use as predictors.
+
+The final compressed NPZ is 52,985,518 bytes. Its SHA-256 is split below only for readability:
+\begin{quote}\footnotesize\ttfamily
+f1490d9d1acb3d11027f24c33b05d313\\
+574b5a6cf52541feaffcab35bc87e842
+\end{quote}
+The manifest and raw-alignment report agree on this checksum; figure generation rechecks it, tensor shapes, masks, and timestamp uniqueness against the actual local file. The archive contains source metadata, timestamps, coordinates, masks, feature names, horizons, and grouping labels. No normalizer has been fitted and no train/test split is embedded. The packaged loading example preserves the acquisition/model interface. Dataset files are distributed separately from Git; cloning source code alone does not retrieve the NPZ or transfer the handoff ZIP.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=\textwidth]{figures/weather_example.pdf}
+\caption{Real historical GOES fields and future MRMS labels selected reproducibly by the largest domain-mean $+1$ h rainfall target. Axes are longitude/latitude in degrees. GOES values are Kelvin and target values are hourly millimeters. The two label channels are separate accumulation intervals; all panels are observations, with no model prediction. Exact selected issuance, scan times, and target ends are saved in \texttt{paper/evidence.json}.}\label{fig:weather}
+\end{figure*}
+
+\section{Proposed Model Architecture}
+\subsection{Shared formulation and Fourier backbone}
+The intended learning problem maps historical inputs to two rainfall maps on the common grid. For a 2D FNO, the three satellite observations become three channels, $S_t\in\mathbb{R}^{3\times32\times32}$, and the three times of five numerical variables become $U_t\in\mathbb{R}^{15\times32\times32}$. The delivered tensors retain their time and feature axes; flattening is a model-side operation. An indicative FNO layer mixes pointwise and truncated spectral transformations,
+\begin{equation}
+v_{\ell+1}=\sigma\!\left(W_\ell v_\ell+\mathcal{F}^{-1}\!\left(R_\ell\mathcal{F}v_\ell\right)\right),
+\end{equation}
+where $R_\ell$ operates on retained Fourier modes. This states the architectural family rather than fixing modes, width, layer count, or an AFNO variant. Coordinate embeddings and any additional mask channels must be documented with the final model configuration. The two outputs denote forecast horizons, not a temporal-convolution axis.
+
+\subsection{Comparison models}
+The satellite-only baseline predicts $\hat Y^{S}_t=f_S(S_t)$. A numerical-only predictor gives $\hat Y^{U}_t=g(U_t,M^U_t)$, where $M^U_t$ is the numerical mask. The direct-fusion model predicts $\hat Y^{D}_t=f_D([S_t,U_t],M_t)$ from 18 physical channels before masks. The learned-overlay model predicts
+\begin{align}
+\hat Y^{O}_t&=f_O([S_t,\tilde Y^U_t],M_t),\\
+\tilde Y^U_t&=g_{\mathrm{permitted\ earlier}}(U_t,M^U_t).
+\end{align}
+Its five physical channels are the three GOES histories and two \emph{predicted future rainfall} maps. Observed MRMS targets are never concatenated to satellite inputs. The overlay is not an additional past image, nor a predicted temperature/humidity field. Figure~\ref{fig:architecture} contrasts these arrangements.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.95\textwidth]{figures/architectures.pdf}
+\caption{Proposed matched model comparisons. Counts refer to physical channels before validity channels or coordinate embeddings. The numerical-only model supplies the overlay and is also evaluated separately. Final implementation and trained checkpoints remain to be confirmed.}\label{fig:architecture}
+\end{figure*}
+
+\subsection{Current implementation status}
+The read-only modeling audit uses branch commit \texttt{0438d76}, separately from the verified data commit \texttt{4d9ec4f}. Current helpers flatten the numerical and satellite histories as above. Validity wrappers interleave values and masks, yielding 30 numerical channels and six satellite channels. The experimental overlay script appends two predicted rainfall maps to those six satellite channels, yielding eight input channels; numerical and overlay scripts currently request four output channels, with physical predictions extracted from the even-index channels. This is a code convention, not four physical rainfall horizons.
+
+The branch contains 2D FNO experiments, but it does not establish completed satellite-only/direct-fusion runs or a verified forward-chaining implementation. The script named for satellite training currently shares the numerical loading path and channel setup, requiring confirmation before it is described as a satellite-only implementation. Model-side mask/normalizer assumptions also require review when two unpaired overlay channels are appended to interleaved satellite channels. This draft therefore documents physical-channel designs as proposed and does not elevate experimental scripts to validated trained models. \pending{Final model architecture and channel/mask configuration.}
+
+\section{Training and Experimental Design}
+\subsection{Chronological, episode-aware partitioning}
+Training, validation, and testing will be chronological. Boundaries must account for the earliest history report, all historical frames, and the latest $+3$ h target. The station lookback extends before the oldest nominal input tick and must be included in overlap checks. Complete precipitation episodes should remain together where feasible; label grouping is retrospective split metadata only. A random split of hourly rows would allow neighboring examples with shared inputs or labels to appear on both sides, exaggerating apparent generalization. The final split dates and purge intervals must be selected and reported before examining held-out test performance. \pending{Train/validation/test dates, episode allocation, and boundary embargo.}
+
+Normalization will be fitted only on valid training entries, separately by physical feature as required. The same fitted statistics must be reused for validation/test and saved with checkpoints. Masks are indicators, not physical variables to normalize as temperature or precipitation. Zero placeholders must not affect fitted statistics. Any precipitation transform, output nonnegativity constraint, or feature encoding remains a modeling decision and must be disclosed rather than retroactively inferred from a plot.
+
+\subsection{Forward-chained numerical overlays}
+For second-stage training, partition the permitted training interval into ordered blocks $B_0,B_1,\ldots,B_K$. For block $B_k$, fit a numerical predictor using only earlier eligible blocks and produce predictions for $B_k$ without fitting on its targets. The initial block is a warm-up set and supplies no second-stage training overlays. Eligibility requires more than an earlier issuance timestamp: each first-stage training target must have ended and become available before the forecast cutoff used to generate the overlay. Since Pass2 receipt latency is not reconstructed here, a conservative documented label-availability delay is required before claiming operational forward-chaining. Figure~\ref{fig:forward} shows the intended construction.
+
+An out-of-fold prediction from a randomly selected fold is insufficient if its fitted model uses later events. Conversely, predicting all training examples with one numerical model fitted on those same examples is in-sample overlay leakage. A fitted first-stage model can encode its training labels into overly accurate intermediate maps, making the second stage appear to generalize under conditions it will not encounter at test time.
+
+For a fixed final evaluation, numerical and satellite models must be fitted only on the permitted training data; validation selects configurations without becoming fitting data. Test overlays must come from a predictor that has never fitted test targets. If rolling retraining is used instead, its update schedule, receipt assumptions, and eligible target timestamps must be predefined and matched across comparisons. \pending{Confirmed forward-chaining implementation and Pass2 label-availability rule.}
+
+\begin{figure*}[t]
+\centering\includegraphics[width=.95\textwidth]{figures/forward_chaining.pdf}
+\caption{Proposed chronological overlay generation. Later blocks receive numerical predictions from models fitted only on eligible earlier blocks. The initial warm-up block is excluded from second-stage fitting. Boundary purging must include full histories, future target windows, and training-label availability; final dates are not yet fixed.}\label{fig:forward}
+\end{figure*}
+
+\subsection{Matched comparisons and causal references}
+All variants should be evaluated on identical retained issuance times, target masks, horizons, and geographic nodes. To isolate representation benefits, the satellite-only and direct-fusion models should also be fitted on the same post-warm-up training subset used by the overlay model, or any additional-data comparison must be separately labeled. The backbone and tuning budget should be controlled; the two-stage model's extra parameters and training cost must be reported. Numerical-only performance helps determine whether the overlay merely passes through an already strong predictor or enables complementary satellite information.
+
+A persistence reference is admissible only if its source rainfall field was actually available by issuance time. The current input archive contains future Pass2 targets, not a receipt-verified real-time rainfall history. Shifting a delayed target file backward in array index does not establish causal availability. If defensible persistence cannot be reconstructed without changing this dataset, report that limitation and include a zero-rain reference and/or a training-only climatological reference as explicitly labeled alternatives. These are proposed controls, not measured results. \pending{Causal baseline definition and availability evidence.}
+
+\subsection{Losses and implementation controls}
+A mask-aware regression objective can be expressed as
+\begin{equation}
+\mathcal L=\frac{\sum_{t,h,p}M^Y_{t,h,p}(\hat Y_{t,h,p}-Y_{t,h,p})^2}{\sum_{t,h,p}M^Y_{t,h,p}}.
+\end{equation}
+The numerator must also apply the mask. Retained targets currently have no missing cells, but that does not justify a generally incorrect masked loss or treating missing numerical inputs as observed zero. Model scripts and checkpoints must confirm consistent feature ordering, inverse transforms, mask handling, and output units. Final optimizer, learning rate, epochs, modes, hidden width, random seeds, hardware, checkpoint selection, and training duration are \pending{Model hyperparameters and execution records}. Code defaults are not reported as settings actually used.
+
+\section{Evaluation Metrics}
+Let $\Omega_h$ be valid test sample/pixel pairs at horizon $h$. Report physical-unit mean absolute error and root mean squared error separately for both horizons:
+\begin{align}
+\mathrm{MAE}_h &= |\Omega_h|^{-1}\sum_{i\in\Omega_h}|\hat y_i-y_i|,\\
+\mathrm{RMSE}_h &= \sqrt{|\Omega_h|^{-1}\sum_{i\in\Omega_h}(\hat y_i-y_i)^2}.
+\end{align}
+For a precipitation threshold $q$ (mm per one-hour accumulation), compute hits $H$, misses $M$, and false alarms $F$ from predicted and observed exceedances:
+\begin{align}
+\mathrm{CSI}&=\frac{H}{H+M+F},\\
+\mathrm{Precision}&=\frac{H}{H+F},\qquad
+\mathrm{Recall}=\frac{H}{H+M}.
+\end{align}
+Thresholds and empty-denominator conventions must be fixed before test evaluation. Undefined scores should be reported as undefined, not replaced by favorable values. Report aggregation rules, sample counts, valid-pixel denominators, and whether categorical scores pool contingency counts or average event-level scores. \pending{Precipitation thresholds and metric aggregation conventions.}
+
+Pixel-average error alone is insufficient because dry pixels and dry hours can dominate the mean. A near-zero forecast may have modest MAE while missing meaningful rainfall. Accordingly, report rainy/dry subsets, intensity-stratified errors where sample support permits, and held-out episode summaries. An event-level uncertainty analysis is preferable to pretending that every correlated pixel or overlapping hour is an independent replicate; the 13 episode labels themselves do not prove independence or guarantee well-powered significance tests. Forecast maps should compare the same issuance, target interval, coordinates, and color scale across models, with physical-unit errors after inverse normalization.
+
+\section{Results: Model Evaluation Pending}
+The completed empirical evidence currently concerns data coverage and integrity (Tables~\ref{tab:tensors}--\ref{tab:coverage}), not forecast skill. Table~\ref{tab:results} is reserved for actual held-out model results. Every pending entry denotes an unavailable measurement, not zero error, a failed run, or an illustrative score. Training and model evaluation were not performed during preparation of this draft.
+
+\begin{table*}[t]
+\caption{Forecast evaluation template. MAE/RMSE will be in mm; CSI requires a declared threshold. All values await matched held-out experiments. Precision, recall, rainy/dry, and episode-level results should accompany this main table once available.}\label{tab:results}
+\centering\small
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & \multicolumn{3}{c}{$+1$ h: one-hour accumulation} & \multicolumn{3}{c}{$+3$ h: one-hour accumulation}\\
+Model & MAE & RMSE & CSI & MAE & RMSE & CSI\\\midrule
+Causally valid reference (definition pending) & \pd & \pd & \pd & \pd & \pd & \pd\\
+Numerical only & \pd & \pd & \pd & \pd & \pd & \pd\\
+Satellite-only 2D FNO & \pd & \pd & \pd & \pd & \pd & \pd\\
+Satellite + direct numerical features & \pd & \pd & \pd & \pd & \pd & \pd\\
+Satellite + learned precipitation overlay & \pd & \pd & \pd & \pd & \pd & \pd\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\pending{+1h and +3h evaluation metrics.}
+\pending{Forecast comparison figures.}
+\pending{Rainy/dry, intensity, and held-out-episode analyses.}
+The eventual comparison should report overlay-minus-direct differences for both horizons, with uncertainty appropriate to the temporal grouping. Claims of improvement require consistent behavior across relevant metrics and episodes, not selection of a single favorable case. All forecast figures, run identifiers, and test counts should be linked to the final checkpoints and fixed split specification.
+
+\section{Discussion and Limitations}
+The verified pipeline makes a controlled multimodal comparison possible: inputs share coordinates and timestamps, future accumulation intervals are explicit, and missing numerical measurements are distinguishable from measured zeros. This reduces ambiguity in handing the dataset to separate model developers. It does not establish the forecastability of rainfall from these inputs or validate the overlay hypothesis.
+
+Only two stations provide the numerical observations. Interpolated maps encode smooth distance-weighted variations and spatial support rather than dense atmospheric structure. Missingness is substantial, especially for pressure, and may correlate with geography or weather conditions. Model comparisons should therefore examine mask behavior and avoid interpreting spatially replicated values as independent evidence. Excluding unavailable or lower-quality source periods may also bias coverage; 96.15\% temporal retention does not imply uniform sampling of difficult weather.
+
+The study covers one region and three months. The 2,123 overlapping hourly examples are not 2,123 independent weather events, and the 13 episode groups do not establish generalization across seasons or climates. The rain/no-rain definition is intentionally sensitive to any positive target cell and should not be mistaken for an intensity-based storm classification. Unknown ASOS receipt times constrain causal claims; S3 timestamps establish archive publication rather than every possible end-user delivery path. Delayed MRMS Pass2 supports retrospective labels but requires additional availability treatment for online retraining or persistence.
+
+Spatial resampling introduces further limits. Bilinear satellite sampling and nearest-neighbor MRMS sampling produce aligned arrays, not identical sensor footprints or area-conservative rainfall estimates. A single infrared channel reflects cloud-top conditions rather than direct surface rainfall. MRMS is a quality-controlled estimate, not error-free ground truth, and native-point alignment checks do not validate its meteorological accuracy. The numerical variables omit solar irradiance discussed in the proposal. These constraints should remain visible even if the eventual overlay performs well.
+
+The overlay may improve task-oriented numerical compression, or it may discard useful information by reducing 15 physical channels to two predicted fields. It can also compound first-stage errors and require a smaller effective training set because of chronological warm-up. These are competing explanations to evaluate, not findings. A fair direct-fusion control and leakage-safe overlays are necessary to distinguish them. \pending{Interpretation of observed model behavior and measured improvements.}
+
+\section{Conclusion}
+We have completed and verified a reproducible regional dataset joining GOES-19 infrared imagery, TTN/EWR station-derived numerical fields, and MRMS hourly precipitation supervision. All 2,208 candidate hours were attempted; 2,123 examples were retained with explicit masks, source provenance, and documented exclusions. This establishes the completed data contribution and a stable interface for testing satellite-only, direct-fusion, numerical-only, and learned-overlay Fourier models.
+
+The proposed experiment asks whether predicted numerical precipitation maps add value beyond direct access to the original numerical features. Its answer requires confirmed model implementations, chronological and episode-aware evaluation, forward-chained training overlays, and actual held-out metrics. \pending{Final conclusions supported by completed training and evaluation.}
+
+\section*{Reproducibility and draft status}
+Evidence is anchored to main commit \texttt{4d9ec4f} and the unchanged dataset checksum above. The modeling audit is read-only at \texttt{0438d76}; branch contents may subsequently change. The local revised proposal supplied the research framing, while source code and verification reports determine dataset claims. Figure scripts, selected-example timestamps, bibliography, editable LaTeX, presentation source, and completion checklist accompany this draft. Bibliographic entries were checked against primary publication/preprint pages; NowcastNet author metadata was also checked through the DOI registry. Full raw alignment results are reported from the completed verifier, not falsely described as rerun in this writing session. Remaining model claims use the consistent \texttt{[PENDING: ...]} convention.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}

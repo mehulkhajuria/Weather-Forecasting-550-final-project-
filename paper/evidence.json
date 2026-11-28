@@ -1,0 +1,52 @@
+{
+  "main_commit": "4d9ec4f9145159248081195efa4a5c21bd02d0ad",
+  "models_reference_commit": "0438d760bae258f411c694dc8396c64754462077",
+  "audited_on": "2026-11-28",
+  "proposal": "Downloads/proposal_v2.pdf (local original, not redistributed)",
+  "dataset_sha256": "f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842",
+  "dataset_bytes": 52985518,
+  "coverage_counts": {
+    "success": 2123,
+    "goes_quality_below_threshold": 24,
+    "goes_no_causal_scan_within_20min": 8,
+    "mrms:http_404": 53
+  },
+  "stations": {
+    "EWR": [
+      -74.1693,
+      40.6827
+    ],
+    "TTN": [
+      -74.8159,
+      40.2768
+    ]
+  },
+  "weather_example": {
+    "index": 479,
+    "issuance_utc": "2026-08-20T23:00:00Z",
+    "goes_scan_times_utc": [
+      "2026-08-20T20:56:17.300000Z",
+      "2026-08-20T21:56:17.300000Z",
+      "2026-08-20T22:56:17.300000Z"
+    ],
+    "rain_valid_end_times_utc": [
+      "2026-08-21T00:00:00Z",
+      "2026-08-21T02:00:00Z"
+    ]
+  },
+  "raw_verification": {
+    "goes_checks": 6468,
+    "mrms_checks": 6456,
+    "scope": "Three locations per referenced raw source. MRMS: ecCodes four nearest cells, 1m tie tolerance; neighbor indices reused only for identical validated grid geometry and target coordinates. GOES: independent CF projection at declared unrounded grid nodes, exported float32 coordinates checked, four-pixel interpolation and DQF checked; arithmetic tolerance 0.002 K."
+  },
+  "figure_sources": {
+    "coverage": "docs/REAL_DATA_VERIFICATION.json:coverage.hours",
+    "composition": "same manifest; array masks cross-checked",
+    "region": "cached stations CSV and figures/boundaries.json",
+    "weather_example": "unchanged supervised.npz; maximum mean +1h rainfall",
+    "diagrams": "authors; proposed methodology explicitly labeled"
+  },
+  "numerical_valid_fraction": 0.7905729595992307,
+  "goes_valid_fraction": 1.0,
+  "rain_valid_fraction": 1.0
+}
