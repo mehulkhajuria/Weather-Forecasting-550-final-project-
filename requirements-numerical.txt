@@ -1,0 +1,7 @@
+# Install a CPU/CUDA torch build appropriate to the allocated hardware first.
+# This is the version tested by the numerical diagnostic, separate from acquisition.
+torch==2.14.0
+neuraloperator==2.0.0
+numpy>=2.2,<3
+matplotlib>=3.10.8,<4
+pytest>=8,<10

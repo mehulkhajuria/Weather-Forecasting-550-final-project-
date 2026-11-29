@@ -1,234 +1,148 @@
-import torch
-from torch import Tensor
-import matplotlib.pyplot as plt
-import sys
-from torch.utils.data import DataLoader
-from neuralop.models import FNO
-from neuralop import Trainer
-from neuralop.training import AdamW
-from neuralop.utils import count_model_params
-from neuralop import H1Loss, LpLoss
-from neuralop.losses.data_losses import MSELoss
-from inspect_processed_data import get_rain_data_and_validity_ndarray, get_numerical_data_and_validity_ndarray, provide_normalizer, MaskedMSELoss
-from weather_dataset import NumericalWeatherDataset
-from neuralop.data.transforms.normalizers import UnitGaussianNormalizer
-from neuralop.data.transforms.data_processors import DefaultDataProcessor
-
-device = "cpu"
-
-import numpy as np
+"""Train the existing 30-input/4-output FNO; save fitted preprocessing with it."""
 import argparse
-import os.path
-
-parser = argparse.ArgumentParser("train_numerical_model")
-parser.add_argument("train_sample_left_index", help="Left bound (inclusive) of datasets to use for training", type=int)
-parser.add_argument("train_sample_right_index", help="Right bound (exclusive) of datasets to use for training", type=int)
-parser.add_argument("test_sample_left_index", help="Left bound (inclusive) of datasets to use for testing", type=int)
-parser.add_argument("test_sample_right_index", help="Right bound (exclusive) of datasets to use for testing", type=int)
-parser.add_argument("save_checkpoint_directory_path", help="Path to save the stored numerical model", type=str)
-parser.add_argument("epochs", help="number of epochs to train for", type=int)
-args = parser.parse_args()
-
-# create a dataset for the training samples
-train_l = args.train_sample_left_index
-train_r = args.train_sample_right_index
-test_l = args.test_sample_left_index
-test_r = args.test_sample_right_index
-ckpt_path = args.save_checkpoint_directory_path
-epochs = args.epochs
-
-train_numerical_sample_tensor = torch.from_numpy(get_numerical_data_and_validity_ndarray(train_l, train_r)).type(torch.FloatTensor)
-train_rain_sample_tensor = torch.from_numpy(get_rain_data_and_validity_ndarray(train_l, train_r)).type(torch.FloatTensor)
-print(type(train_numerical_sample_tensor), type(train_rain_sample_tensor))
-print(train_numerical_sample_tensor.shape, train_rain_sample_tensor.shape)
-
-train_dataset = NumericalWeatherDataset(train_numerical_sample_tensor, train_rain_sample_tensor)
-train_loader = DataLoader(train_dataset)
-
-#create a normalizer for the inputs
-#prevent the validity mask from being normalized
-# validity_preserving_input_normalize_mask = np.array([np.ones((3 * 5, 32, 32)), np.zeros((3 * 5,32,32))])
-# validity_preserving_input_normalize_mask = np.transpose(validity_preserving_input_normalize_mask, (1, 0, 2, 3))
-# attr, v, x, y = np.shape(validity_preserving_input_normalize_mask)
-# validity_preserving_input_normalize_mask = np.reshape(validity_preserving_input_normalize_mask, (attr * v, x, y))
-# validity_preserving_input_normalize_mask = torch.from_numpy(validity_preserving_input_normalize_mask)
-
-train_in_normalizer = provide_normalizer(train_dataset, "x", 3*5*2)
-
-#can't use from_dataset, there is some kind of broadcasting bug that prevent channel variant masks.
-# train_in_normalizer = UnitGaussianNormalizer.from_dataset(
-#     dim=[0, 2, 3],
-#     dataset = train_dataset,
-#     mask = validity_preserving_input_normalize_mask,
-#     keys=["x"]
-# )
-
-#create a normalizer for the outputs
-# validity_preserving_output_normalize_mask = np.array([np.ones((2, 32, 32)), np.zeros((2,32,32))])
-# validity_preserving_output_normalize_mask = np.transpose(validity_preserving_output_normalize_mask, (1, 0, 2, 3))
-# attr, v, x, y = np.shape(validity_preserving_output_normalize_mask)
-# validity_preserving_output_normalize_mask = np.reshape(validity_preserving_output_normalize_mask, (attr * v, x, y))
-# validity_preserving_output_normalize_mask = torch.from_numpy(validity_preserving_output_normalize_mask)
-
-train_out_normalizer = provide_normalizer(train_dataset, "y", 2*2)
-# train_out_normalizer = UnitGaussianNormalizer.from_dataset(
-#     dim=[0, 2, 3],
-#     dataset = train_dataset,
-#     mask = validity_preserving_output_normalize_mask,
-#     keys=["y"]
-# )
+import json
+import platform
+import os
+import time
+from pathlib import Path
+import numpy as np
+import torch
+from neuralop.models import FNO
+from neuralop.training import AdamW
+from torch.utils.data import DataLoader, TensorDataset
+from numerical_runtime import (InterleavedNormalizer, NumericalPredictor, calc_error,
+                               load_data, physical_metrics, save_predictor)
 
 
-train_processor = DefaultDataProcessor(in_normalizer=train_in_normalizer, out_normalizer=train_out_normalizer)
+def main():
+    p=argparse.ArgumentParser(__doc__)
+    for name in ['train_left','train_right','validation_left','validation_right']:
+        p.add_argument(name,type=int)
+    p.add_argument('checkpoint',help='Bundle path, e.g. data/runs/numerical/model.pt')
+    p.add_argument('epochs',type=int)
+    p.add_argument('--data',default='data/processed/supervised.npz')
+    p.add_argument('--split-file',help='Reviewed chronological split JSON; overrides index ranges')
+    p.add_argument('--diagnostic-overlap',action='store_true',help='One-sample memorization only')
+    p.add_argument('--device',default='cpu')
+    p.add_argument('--batch-size',type=int,default=8)
+    p.add_argument('--threads',type=int,default=4)
+    p.add_argument('--lr',type=float,default=.003)
+    p.add_argument('--seed',type=int,default=550)
+    args=p.parse_args()
+    if min(args.epochs,args.batch_size,args.threads)<1: p.error('Epochs, batch size and threads must be positive')
+    torch.set_num_threads(args.threads); torch.manual_seed(args.seed); np.random.seed(args.seed)
+    x,y,info=load_data(args.data)
+    split=None
+    if args.split_file:
+        from numerical_splits import validate_split
+        split=json.loads(Path(args.split_file).read_text()); validate_split(info,split)
+        if args.diagnostic_overlap: raise ValueError('A study split cannot use diagnostic overlap')
+        train_idx,val_idx=split['train'],split['validation']
+    else:
+        a,b,c,d=args.train_left,args.train_right,args.validation_left,args.validation_right
+        if not (0<=a<b<=len(x) and 0<=c<d<=len(x)): raise ValueError('Invalid sample bounds')
+        train_idx,val_idx=list(range(a,b)),list(range(c,d))
+        if not args.diagnostic_overlap:
+            raise ValueError('Production training requires --split-file; overlap is diagnostic only')
+        if train_idx!=val_idx or len(train_idx)!=1:
+            raise ValueError('Diagnostic overlap requires one identical training/validation sample')
+    tx,ty=x[train_idx].to(args.device),y[train_idx].to(args.device)
+    vx,vy=x[val_idx].to(args.device),y[val_idx].to(args.device)
+    in_norm=InterleavedNormalizer.fit(tx.cpu()).to(args.device)
+    out_norm=InterleavedNormalizer.fit(ty.cpu()).to(args.device)
+    config={'n_modes':(12,12),'in_channels':30,'out_channels':4,'hidden_channels':32,'positional_embedding':'grid'}
+    model=FNO(**config).to(args.device)
+    predictor=NumericalPredictor(model,in_norm,out_norm,{})
+    optimizer=AdamW(model.parameters(),lr=args.lr,weight_decay=1e-4)
+    scheduler=torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,T_max=args.epochs,eta_min=args.lr*.01)
+    loader=DataLoader(TensorDataset(tx,ty),batch_size=args.batch_size,shuffle=True,
+                      generator=torch.Generator().manual_seed(args.seed))
+    output=Path(args.checkpoint); output.parent.mkdir(parents=True,exist_ok=True)
 
-#do the same but for the testing data
+    @torch.no_grad()
+    def evaluate(ex,ey):
+        model.eval(); total=0.; count=0; predictions=[]
+        for lo in range(0,len(ex),args.batch_size):
+            xx,yy=ex[lo:lo+args.batch_size],ey[lo:lo+args.batch_size]
+            pred=predictor.predict(xx); cells=int((yy[:,1::2]>.5).sum())
+            total+=calc_error(y=out_norm.transform(yy),y_pred=pred['normalized_interleaved']).item()*cells
+            count+=cells; predictions.append(pred['physical_interleaved'].cpu())
+        physical=torch.cat(predictions)
+        return total/count,physical_metrics(ey.cpu(),physical),physical
 
-test_numerical_sample_tensor = torch.from_numpy(get_numerical_data_and_validity_ndarray(test_l, test_r)).type(torch.FloatTensor)
-test_rain_sample_tensor = torch.from_numpy(get_rain_data_and_validity_ndarray(test_l, test_r)).type(torch.FloatTensor)
-print(type(test_numerical_sample_tensor), type(test_rain_sample_tensor))
-print(test_numerical_sample_tensor.shape, test_rain_sample_tensor.shape)
-
-test_dataset = NumericalWeatherDataset(test_numerical_sample_tensor, test_rain_sample_tensor)
-test_loader = DataLoader(test_dataset)
-
-test_in_normalizer = provide_normalizer(test_dataset, "x", 30)
-# test_in_normalizer = UnitGaussianNormalizer.from_dataset(
-#     dim=[0, 2, 3],
-#     dataset = test_dataset,
-#     mask = validity_preserving_input_normalize_mask,
-#     keys=["x"]
-# )
-
-test_in_normalizer = provide_normalizer(test_dataset, "y", 4)
-# test_out_normalizer = UnitGaussianNormalizer.from_dataset(
-#     dim=[0, 2, 3],
-#     dataset = test_dataset,
-#     mask = validity_preserving_output_normalize_mask,
-#     keys=["y"]
-# )
-
-# Create the FNO model
-# ----------------------
-
-model = FNO(
-    n_modes=(12, 12),   #this tuple has to be as long as the temporal axes
-    in_channels=3*5*2,     # = length of input channel - 3 intervals * 5 attributes * infolded value/validity dimension
-    out_channels=2*2,     # = number of output variables - 2 intervals * infolded value/validity dimension
-    hidden_channels=32,     # hyperparameter
-    positional_embedding="grid"  #ABSOLUTELY FIX THIS LATER?
-)
-model = model.to(device)
-
-# Count and display the number of parameters
-n_params = count_model_params(model)
-print(f"\nOur model has {n_params} parameters.")
-sys.stdout.flush()
-
-
-# # Creating the optimizer and scheduler
-# # ------------------------------------
-# # We use AdamW optimizer with weight decay for regularization
-optimizer = AdamW(model.parameters(), lr=1e-2, weight_decay=1e-4)
-scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=30)
-
-train_loss = MaskedMSELoss()
-eval_losses = {"MSE": MaskedMSELoss() }
-
-# # Training the model
-# # ---------------------
-# # We display the training configuration and then train the model
-
-print("\n### MODEL ###\n", model)
-print("\n### OPTIMIZER ###\n", optimizer)
-print("\n### SCHEDULER ###\n", scheduler)
-print("\n### LOSSES ###")
-print(f"\n * Train: {train_loss}")
-print(f"\n * Test: {eval_losses}")
-sys.stdout.flush()
-
-# # Creating the trainer
-# # --------------------
-# # We create a Trainer object that handles the training loop, evaluation, and logging
-trainer = Trainer(
-    model=model,
-    n_epochs=epochs,
-    device=device,
-    data_processor= train_processor,
-    wandb_log=False,  # Disable Weights & Biases logging for this tutorial
-    eval_interval=5,  # Evaluate every 5 epochs
-    use_distributed=False,  # Single GPU/CPU training
-    verbose=True,  # Print training progress
-)
-
-# # Training the model
-# # ------------------
-# # We train the model on our Darcy-Flow dataset. The trainer will:
-# # 1. Run the forward pass through the FNO
-# # 2. Compute the H1 loss
-# # 3. Backpropagate and update weights
-# # 4. Evaluate on test data every 3 epochs
-
-test_loaders = {"one": test_loader}
-print("Training")
-
-trainer.train(
-    train_loader=train_loader,
-    test_loaders=test_loaders,
-    optimizer=optimizer,
-    scheduler=scheduler,
-    regularizer=False,
-    training_loss=train_loss,
-    eval_losses=eval_losses,
-)
-
-model.save_checkpoint(os.path.dirname(ckpt_path), os.path.basename(ckpt_path))
+    initial,initial_physical,_=evaluate(tx,ty)
+    best=float('inf'); first_gradient=None; first_update=None; started=time.perf_counter()
+    metadata={'dataset':info,'train_indices':train_idx,'validation_indices':val_idx,'split':split,
+              'diagnostic_only':args.diagnostic_overlap,'arguments':vars(args),
+              'optimizer':{'class':'neuralop.training.AdamW','lr':args.lr,'weight_decay':1e-4,
+                           'betas':[.9,.999],'eps':1e-6},
+              'scheduler':{'class':'CosineAnnealingLR','T_max':args.epochs,'eta_min':args.lr*.01},
+              'hardware':{'platform':platform.platform(),'device':args.device,'cuda':torch.version.cuda,
+                          'threads':torch.get_num_threads(),
+                          'slurm':{k:os.environ.get(k) for k in ['SLURM_JOB_ID','SLURM_JOB_PARTITION',
+                              'SLURM_JOB_NODELIST','SLURM_CPUS_PER_TASK','SLURM_JOB_GPUS']},
+                          'gpu':torch.cuda.get_device_name() if args.device.startswith('cuda') else None},
+              'normalization':'training-only shared statistics; binary masks untouched; missing inputs zero',
+              'output_units':'mm; [+1h value, mask, +3h value, mask]',
+              'predicted_mask_channels':'unsupervised; not validity estimates'}
+    with output.with_suffix('.epochs.jsonl').open('w') as log:
+        for epoch in range(args.epochs):
+            model.train(); total=0.; count=0
+            for bx,by in loader:
+                optimizer.zero_grad(set_to_none=True)
+                pred=model(in_norm.transform(bx)); loss=calc_error(y=out_norm.transform(by),y_pred=pred)
+                if not torch.isfinite(loss): raise FloatingPointError('Nonfinite training loss')
+                loss.backward()
+                if first_gradient is None:
+                    grads=[q.grad for q in model.parameters() if q.grad is not None]
+                    if not all(torch.isfinite(g).all() for g in grads): raise FloatingPointError('Nonfinite gradients')
+                    first_gradient=float(torch.sqrt(sum(g.abs().square().sum() for g in grads)))
+                    before=[q.detach().clone() for q in model.parameters()]
+                optimizer.step()
+                if first_update is None:
+                    first_update=float(torch.sqrt(sum((q.detach()-old).abs().square().sum()
+                                                     for q,old in zip(model.parameters(),before))))
+                    if min(first_gradient,first_update)<=0: raise RuntimeError('No learning update')
+                    del before
+                cells=int((by[:,1::2]>.5).sum()); total+=loss.item()*cells; count+=cells
+            rate=optimizer.param_groups[0]['lr']; scheduler.step()
+            val_loss,val_physical,val_prediction=evaluate(vx,vy)
+            row={'epoch':epoch+1,'train_normalized_mse_preupdate':total/count,
+                 'validation_normalized_mse':val_loss,'validation_physical':val_physical,
+                 'learning_rate':rate,'elapsed_seconds':time.perf_counter()-started}
+            log.write(json.dumps(row)+'\n'); log.flush()
+            if val_loss<best:
+                best=val_loss; metadata.update({'selected_epoch':epoch+1,
+                    'selection_metric':'validation_normalized_mse','selected_validation_loss':val_loss})
+                save_predictor(output,model,in_norm,out_norm,config,metadata,optimizer,scheduler)
+                # Persist predictions made BEFORE saving/loading the checkpoint.
+                np.savez_compressed(output.with_suffix('.reference.npz'),indices=np.asarray(val_idx),
+                    predictions_mm=val_prediction[:,0::2].numpy(),targets_mm=vy[:,0::2].cpu().numpy())
+            if epoch==0 or (epoch+1)%25==0 or epoch+1==args.epochs: print(json.dumps(row),flush=True)
+    selected=NumericalPredictor.load(output,args.device); predictor=selected; model=selected.model
+    final_train,physical_train,_=evaluate(tx,ty); final_val,physical_val,val_pred=evaluate(vx,vy)
+    with np.load(output.with_suffix('.reference.npz'),allow_pickle=False) as reference:
+        reload_delta=float(np.max(np.abs(val_pred[:,0::2].numpy()-reference['predictions_mm'])))
+        np.testing.assert_allclose(val_pred[:,0::2].numpy(),reference['predictions_mm'],rtol=1e-5,atol=1e-5)
+    ranges=lambda a:[float(a.min()),float(a.max())]
+    support=ty[:,1::2]>.5; rainfall=ty[:,0::2][support]
+    report={'diagnostic_only':args.diagnostic_overlap,'dataset_sha256':info['sha256'],
+            'sample_indices':train_idx,'issuance_times_utc':[info['times'][i] for i in train_idx],
+            'input_shape':list(tx.shape),'output_shape':list(ty.shape),
+            'rainfall':{'min_mm':float(rainfall.min()),'max_mm':float(rainfall.max()),
+                        'mean_mm':float(rainfall.mean()),'positive_fraction':float((rainfall>0).float().mean())},
+            'valid_input_cells':int((tx[:,1::2]>.5).sum()),'valid_target_cells':int(support.sum()),
+            'input_physical_range':ranges(tx[:,0::2]),'input_normalized_range':ranges(in_norm.transform(tx)[:,0::2]),
+            'target_normalized_range':ranges(out_norm.transform(ty)[:,0::2]),
+            'initial_train_normalized_mse':initial,'initial_physical':initial_physical,
+            'final_train_normalized_mse':final_train,'final_validation_normalized_mse':final_val,
+            'physical_train':physical_train,'physical_validation':physical_val,
+            'first_gradient_norm':first_gradient,'first_parameter_update_norm':first_update,
+            'epochs_completed':args.epochs,'selected_epoch':selected.metadata['selected_epoch'],
+            'elapsed_seconds':time.perf_counter()-started,'checkpoint':str(output),'hardware':metadata['hardware']}
+    report['training_to_checkpoint_max_absolute_difference_mm']=reload_delta
+    output.with_suffix('.report.json').write_text(json.dumps(report,indent=2))
+    print(json.dumps(report,indent=2),flush=True)
 
 
-# Visualizing predictions
-# ------------------------
-# Let's take a look at what our model's predicted outputs look like.
-# We wll compare the inputs, ground-truth outputs, and model predictions side by side.
-#
-# Note that in this example, we train on a very small resolution for
-# a very small number of epochs. In practice, we would train at a larger
-# resolution on many more samples.
-
-# test_samples = test_loaders["one"].dataset
-
-# fig = plt.figure(figsize=(7, 7))
-# for index in range(3):
-#     data = test_samples[index]
-#     # Input
-#     x = data["x"]
-#     # Ground-truth output
-#     y = data["y"]
-#     # Model prediction
-#     out = model(x.unsqueeze(0))
-
-#     # # Plot input
-#     # ax = fig.add_subplot(3, 3, index * 3 + 1)
-#     # ax.imshow(x[0], cmap="gray")
-#     # if index == 0:
-#     #     ax.set_title("Input x")
-#     # plt.xticks([], [])
-#     # plt.yticks([], [])
-
-#     # Plot ground-truth output
-#     # ax = fig.add_subplot(3, 3, index * 3 + 2)
-#     # ax.imshow(y.squeeze())
-#     # if index == 0:
-#     #     ax.set_title("Ground-truth output")
-#     # plt.xticks([], [])
-#     # plt.yticks([], [])
-
-#     # Plot model prediction
-#     # ax = fig.add_subplot(3, 3, index * 3 + 3)
-#     # ax.imshow(out.squeeze().detach().numpy())
-#     # if index == 0:
-#     #     ax.set_title("Model prediction")
-#     # plt.xticks([], [])
-#     # plt.yticks([], [])
-
-# # fig.suptitle("FNO predictions on 16x16 Darcy-Flow data", y=0.98)
-# # plt.tight_layout()
-# # fig.show()
+if __name__=='__main__': main()

@@ -1,104 +1,72 @@
-import torch
-import matplotlib.pyplot as plt
-import sys
-from torch.utils.data import DataLoader
-from neuralop.models import FNO
-from neuralop import Trainer
-from neuralop.data.transforms.data_processors import DefaultDataProcessor
-from neuralop.training import AdamW
-from neuralop.utils import count_model_params
-from neuralop import H1Loss, LpLoss
-from neuralop.losses.data_losses import MSELoss
-from inspect_processed_data import get_numerical_data_and_validity_ndarray, get_rain_data_and_validity_ndarray, MaskedMSELoss, provide_normalizer
-from weather_dataset import NumericalWeatherDataset
-
-device = "cpu"
-
-import numpy as np
+"""Fresh-process inference using checkpoint-fitted normalization; errors in mm²/mm."""
 import argparse
-import os.path
+import json
+from pathlib import Path
+import numpy as np
+import torch
+from numerical_runtime import NumericalPredictor, calc_error, load_data, physical_metrics
 
-parser = argparse.ArgumentParser("train_numerical_model")
-parser.add_argument("train_sample_left_index", help="Left bound (inclusive) of datasets to use for training", type=int)
-parser.add_argument("save_checkpoint_directory_path", help="Path to load the stored numerical model", type=str)
-args = parser.parse_args()
 
-# create a dataset for the training samples
-train_l = args.train_sample_left_index
-ckpt_path = args.save_checkpoint_directory_path
+def main():
+    p=argparse.ArgumentParser(__doc__)
+    p.add_argument('sample_index',type=int); p.add_argument('checkpoint')
+    p.add_argument('--data',default='data/processed/supervised.npz')
+    p.add_argument('--reference',help='Training-process .reference.npz for comparison')
+    p.add_argument('--split-file',help='Evaluate untouched test partition instead of one sample')
+    p.add_argument('--output',help='Save JSON metrics')
+    p.add_argument('--plot',help='Save observed/predicted rainfall maps for a single sample')
+    args=p.parse_args(); torch.set_num_threads(4)
+    x,y,info=load_data(args.data); predictor=NumericalPredictor.load(args.checkpoint)
+    if info['sha256']!=predictor.metadata['dataset']['sha256']:
+        raise ValueError('Checkpoint/dataset checksum mismatch; unreviewed replacement NPZ')
+    indices=[args.sample_index]
+    if args.split_file:
+        from numerical_splits import validate_split
+        split=json.loads(Path(args.split_file).read_text()); validate_split(info,split)
+        if split!=predictor.metadata['split']: raise ValueError('Checkpoint/split mismatch')
+        indices=split['test']
+    if not indices or min(indices)<0 or max(indices)>=len(x): raise ValueError('Invalid inference indices')
+    outputs=[predictor.predict(x[indices[lo:lo+8]]) for lo in range(0,len(indices),8)]
+    physical=torch.cat([o['physical_interleaved'].cpu() for o in outputs])
+    normalized=torch.cat([o['normalized_interleaved'].cpu() for o in outputs])
+    expected_output=y[indices]
+    result={'indices':indices,'times':[info['times'][i] for i in indices],
+            'normalized_mse':float(calc_error(y=predictor.out_norm.transform(expected_output),y_pred=normalized)),
+            'physical':physical_metrics(expected_output,physical),
+            'rain_output_shape':list(physical[:,0::2].shape),'output_units':'mm',
+            'validity_rule':outputs[0]['validity_rule'],'validity_rule_validated':False}
+    rainy=((expected_output[:,0::2]>0)&(expected_output[:,1::2]>.5)).flatten(1).any(1)
+    result['rainy_dry']={}
+    for label,selected in [('rainy',rainy),('dry',~rainy)]:
+        result['rainy_dry'][label]={'samples':int(selected.sum()),'metrics':
+            physical_metrics(expected_output[selected],physical[selected]) if selected.any() else None}
+    if args.reference:
+        with np.load(args.reference,allow_pickle=False) as reference:
+            if reference['indices'].tolist()!=indices: raise ValueError('Reference indices differ')
+            delta=float(np.max(np.abs(physical[:,0::2].numpy()-reference['predictions_mm'])))
+            np.testing.assert_allclose(physical[:,0::2].numpy(),reference['predictions_mm'],rtol=1e-5,atol=1e-5)
+            result['reload_max_absolute_difference_mm']=delta
+    if args.output: Path(args.output).write_text(json.dumps(result,indent=2))
+    if args.plot:
+        if len(indices)!=1: raise ValueError('Plotting requires one sample')
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+        with np.load(args.data,allow_pickle=False) as d:
+            lat,lon=d['lat_grid'],d['lon_grid']
+        observed=expected_output[0,0::2].numpy(); predicted=physical[0,0::2].numpy()
+        valid=expected_output[0,1::2].numpy()>.5
+        fig,axes=plt.subplots(2,2,figsize=(9,7),layout='constrained')
+        low=min(0.,float(predicted.min())); high=max(float(observed.max()),float(predicted.max()))
+        for row,horizon in enumerate([1,3]):
+            for col,(label,values) in enumerate([('Observed target',observed),('Memorized prediction',predicted)]):
+                image=axes[row,col].pcolormesh(lon,lat,np.ma.array(values[row],mask=~valid[row]),
+                    shading='auto',cmap='viridis',vmin=low,vmax=high)
+                axes[row,col].set(title=f'{label}: +{horizon}h',xlabel='Longitude (degrees)',ylabel='Latitude (degrees)')
+        fig.colorbar(image,ax=axes.ravel().tolist(),label='One-hour rainfall (mm)')
+        fig.suptitle(f'One-sample debugging only | {info["times"][indices[0]]}')
+        fig.savefig(args.plot,dpi=180); plt.close(fig)
+    print(json.dumps(result,indent=2))
 
-model = FNO.from_checkpoint(save_folder=os.path.dirname(ckpt_path), save_name=os.path.basename(ckpt_path))
-model = model.to(device=device)
-input = torch.from_numpy(get_numerical_data_and_validity_ndarray(train_l, train_l+1))
-expected_output = torch.from_numpy(get_rain_data_and_validity_ndarray(train_l, train_l+1))
-print(input.shape)
 
-torch.set_printoptions(profile="full")
-tensor = torch.Tensor(model(input))
-print(tensor.shape)
-
-def calc_error(y, y_pred):
-        # slice out the data values (excludes odd validity map channels)
-        y_val = y[:, 0::2, :, :]
-        y_pred_val = y_pred[:, 0::2, :, :]
-
-        # slice out the validity masks, check 0.5 because of float-representation exactness
-        valid = y[:, 1::2, :, :] > 0.5
-
-        # zero out invalid data cells in the numerator
-        sq_err = torch.where(valid, (y_pred_val - y_val) ** 2, torch.zeros_like(y_val))
-
-        # sum of valid mean squared errors
-        return sq_err.sum() / valid.sum().clamp(min=1)
-print(calc_error(tensor, expected_output))
-
-# print(((tensor[:, ::2, :, :,]-expected_output[:, ::2, :, :,]) ** 2) / ((expected_output[:, 1::2, :, :,]).sum()).sum())
-
-# Visualizing predictions
-# ------------------------
-# Let's take a look at what our model's predicted outputs look like.
-# We wll compare the inputs, ground-truth outputs, and model predictions side by side.
-#
-# Note that in this example, we train on a very small resolution for
-# a very small number of epochs. In practice, we would train at a larger
-# resolution on many more samples.
-
-# test_samples = test_loaders["one"].dataset
-
-# fig = plt.figure(figsize=(7, 7))
-# for index in range(3):
-#     data = test_samples[index]
-#     # Input
-#     x = data["x"]
-#     # Ground-truth output
-#     y = data["y"]
-#     # Model prediction
-#     out = model(x.unsqueeze(0))
-
-#     # # Plot input
-#     # ax = fig.add_subplot(3, 3, index * 3 + 1)
-#     # ax.imshow(x[0], cmap="gray")
-#     # if index == 0:
-#     #     ax.set_title("Input x")
-#     # plt.xticks([], [])
-#     # plt.yticks([], [])
-
-#     # Plot ground-truth output
-#     # ax = fig.add_subplot(3, 3, index * 3 + 2)
-#     # ax.imshow(y.squeeze())
-#     # if index == 0:
-#     #     ax.set_title("Ground-truth output")
-#     # plt.xticks([], [])
-#     # plt.yticks([], [])
-
-#     # Plot model prediction
-#     # ax = fig.add_subplot(3, 3, index * 3 + 3)
-#     # ax.imshow(out.squeeze().detach().numpy())
-#     # if index == 0:
-#     #     ax.set_title("Model prediction")
-#     # plt.xticks([], [])
-#     # plt.yticks([], [])
-
-# # fig.suptitle("FNO predictions on 16x16 Darcy-Flow data", y=0.98)
-# # plt.tight_layout()
-# # fig.show()
+if __name__=='__main__': main()
