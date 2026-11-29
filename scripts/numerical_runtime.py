@@ -211,14 +211,21 @@ class NumericalPredictor:
         return cls(model,*norms,state['metadata'])
 
     @torch.no_grad()
-    def predict(self, x):
-        check_interleaved(x,30)
+    def predict_interleaved(self, x, channels):
+        """Shared physical-unit forward path for declared interleaved contracts."""
+        check_interleaved(x,channels)
         x = x.to(next(self.model.parameters()).device)
         with inference_precision():
             normalized = self.model(self.in_norm.transform(x))
         physical = self.out_norm.inverse_transform(normalized)
         if physical.shape != (len(x),4,32,32) or not torch.isfinite(physical).all():
-            raise FloatingPointError('Numerical output must be finite (N,4,32,32)')
+            raise FloatingPointError('Forecast output must be finite (N,4,32,32)')
+        return normalized,physical
+
+    @torch.no_grad()
+    def predict(self, x):
+        normalized,physical=self.predict_interleaved(x,30)
+        x=x.to(physical.device)
         count = (x[:,1::2]>.5).sum(1,keepdim=True)
         valid=(count>0).expand(-1,2,-1,-1)
         overlay=interleave(torch.where(valid,physical[:,0::2],0.),valid)
