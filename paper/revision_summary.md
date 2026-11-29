@@ -1,4 +1,4 @@
-# Editorial revision
+# Earlier editorial revision
 
 Based on `report-draft` at `9c54d12`; revised on `report-editorial`.
 
@@ -13,3 +13,13 @@ Equations, all three table bodies, citation calls, the seven original figures, v
 We inspected all nine final paper pages and all 16 slides, including renders imported from the saved PPTX. Package, layout, font-declaration and re-import checks passed. Editing and exporting a native textbox succeeded in a private copy. The final deck was not changed by that check. The 57 passing tests and 12,924 source-point comparisons remain the original recorded results; they were not rerun for this writing-only patch. Native Microsoft PowerPoint UI testing was unavailable.
 
 Remaining work is in `paper/completion_checklist.md`: confirm model implementations, splits, train-only transforms, mask handling and chronological overlays; then add measured metrics, forecasts and conclusions.
+
+## Final presentation integration
+
+The final working deck starts from the corrected PowerPoint supplied in `CS550_Codex_Source_Files.zip`. Its editable baseline is retained at `presentation/source/CS550_Final_Presentation.pptx`; the ZIP and temporary extraction files are excluded from this change. The corrected nine-page paper replaces `paper/cs550_paper_revised.pdf` byte for byte. Its extracted text matches the previous paper, and the LaTeX source and bibliography are unchanged.
+
+The story now runs from the forecasting problem and complementary observations through Fourier research, the research question, completed data work, model preparation, architectures, experimental design, results, analysis and significance. There are 16 main slides and three appendix slides. All are visible. The supplied PPTX's hidden Results slide was absent from its 15-page PDF; Results and Analysis now have separate, spacious editable areas. Slides 9-11 also reserve space for the model team's confirmed work. No scores, forecasts, model settings or winning method were invented.
+
+`presentation/build_slides.mjs` regenerates the final PPTX and concise notes from the corrected baseline. `presentation/export_pdf.ps1` produces `presentation/cs550_presentation_final.pdf` through native Microsoft PowerPoint, retaining selectable text rather than rasterizing the slides. The final PPTX is `presentation/cs550_presentation_final.pptx`.
+
+We reviewed every final slide's native PowerPoint render, compared PDF renders with the PPTX renders, and checked all 19 PDF pages for order and selectable text. Package, geometry, font and re-import checks passed. The corrected paper and original weather-image bytes were preserved. Dataset statistics, provenance, citations and the model-side concerns in the completion checklist remain intact. The recorded 57 tests and 12,924 source-point comparisons were not rerun for this presentation revision. Earlier artifacts remain available at their existing draft/revision paths.
