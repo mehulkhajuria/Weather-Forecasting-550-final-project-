@@ -191,15 +191,15 @@ class MaskedMSELoss(object):
         if dim is None:
             dim = list(range(1, y_pred.ndim)) # no reduction across batch dim
 
-        #remove the validity maps themselves so they won't be used in calculating loss
-        s, c, xd, yd = y.shape
-        data_mask = torch.tensor([x % 2 == 0 for x in range(0, c)])
-        y_val = y[:, data_mask, :, :]
-        y_pred_val = y_pred[:, data_mask, :, :]
+        # slice out the data values (excludes odd validity map channels)
+        y_val = y[:, 0::2, :, :]
+        y_pred_val = y_pred[:, 0::2, :, :]
 
+        # slice out the validity masks, check 0.5 because of float-representation exactness
+        valid = y[:, 1::2, :, :] > 0.5
 
-        #find how many valid values there are
-        valid_mask = torch.tensor([x % 2 == 1 for x in range(0, c)])
-        y_valid = y[:, valid_mask, :, :]
+        # zero out invalid data cells in the numerator
+        sq_err = torch.where(valid, (y_pred_val - y_val) ** 2, torch.zeros_like(y_val))
 
-        return (((y_pred_val - y_val) ** 2) / y_valid.sum()).sum()
+        # sum of valid mean squared errors
+        return sq_err.sum() / valid.sum().clamp(min=1)
