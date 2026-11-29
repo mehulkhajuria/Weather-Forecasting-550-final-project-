@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 import shlex
 import subprocess
 from pathlib import Path
@@ -19,6 +20,19 @@ def ssh(command):
 
 def save(path,plan):
     path.write_text(json.dumps(plan,indent=2)+'\n')
+
+
+def expand_accounting(states):
+    """SLURM compresses pending array tasks, including dependency-blocked tasks."""
+    expanded=dict(states)
+    for ident,details in states.items():
+        match=re.fullmatch(r'(\d+)_\[([\d,%-]+)\]',ident)
+        if not match: continue
+        for part in match[2].split('%')[0].split(','):
+            ends=[int(n) for n in part.split('-')]
+            for index in range(ends[0],ends[-1]+1):
+                expanded.setdefault(f'{match[1]}_{index}',details)
+    return expanded
 
 
 def main():
@@ -50,6 +64,7 @@ print(json.dumps(out))
             for line in raw.splitlines():
                 values=line.split('|')
                 if len(values)>=3: states[values[0]]={'state':values[1].split()[0],'exit_code':values[2]}
+        states=expand_accounting(states)
         for stage,details in plan['stages'].items():
             snapshot=snapshots.get(stage,{})
             if snapshot.get('status')=='completed_verified':

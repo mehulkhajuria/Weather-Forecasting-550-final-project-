@@ -15675,79 +15675,230 @@
   "local_root": "data/runs/comparisons/comparison-v1",
   "stages": {
     "prepare": {
-      "status": "not_started",
+      "status": "completed_verified",
       "expected_artifacts": [
         "prepare/completion.json"
-      ]
+      ],
+      "job_id": "64569488",
+      "code_version": "60eb3f6c3c12884a",
+      "dependencies": [],
+      "receipt": {
+        "status": "completed_verified",
+        "manifest_id": "d22e8db2a21761d712d226593f76f04b17facf27980bbf00a33a5495aa95aca2",
+        "job_id": "64569488",
+        "array_task": null,
+        "artifacts": {
+          "inputs.npz": {
+            "sha256": "b4d0aa560f2208a9f93006e9333ed871b95bcaa079e79e17464dff6f8ad49583",
+            "bytes": 57668886
+          },
+          "source.json": {
+            "sha256": "76598b3755cf7466dee95d26a2ac6b053edad43f8822b9e1cef809520586cafa",
+            "bytes": 132240
+          }
+        },
+        "code_sha256": {
+          "comparison_experiments.py": "25cf89fc793e1a77269dbf033fc6ac86edfc6aa6d9b661e8d8dff8da3ec64283",
+          "numerical_runtime.py": "9bddb96955a70bd9aff9e571c8be6598904b4124b09bcc7c68e35d98314f5471"
+        },
+        "source_sha256": "f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842",
+        "numerical_shape": [
+          2123,
+          30,
+          32,
+          32
+        ],
+        "goes_shape": [
+          2123,
+          6,
+          32,
+          32
+        ],
+        "target_shape": [
+          2123,
+          4,
+          32,
+          32
+        ],
+        "dataset_status": "Original verified dataset; Veda final post-processing unavailable",
+        "files_present": true
+      }
     },
     "fold-0": {
-      "status": "not_started",
+      "status": "running",
       "expected_artifacts": [
         "fold-0/completion.json",
         "fold-0/model.pt",
         "fold-0/predictions.npz",
         "fold-0/provenance.json"
-      ]
+      ],
+      "job_id": "64569489",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 0,
+      "dependencies": [
+        "64569488"
+      ],
+      "slurm": {
+        "state": "RUNNING",
+        "exit_code": "0:0"
+      }
     },
     "fold-1": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "fold-1/completion.json",
         "fold-1/model.pt",
         "fold-1/predictions.npz",
         "fold-1/provenance.json"
+      ],
+      "job_id": "64569489",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 1,
+      "dependencies": [
+        "64569488"
       ]
     },
     "fold-2": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "fold-2/completion.json",
         "fold-2/model.pt",
         "fold-2/predictions.npz",
         "fold-2/provenance.json"
+      ],
+      "job_id": "64569489",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 2,
+      "dependencies": [
+        "64569488"
       ]
     },
     "fold-3": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "fold-3/completion.json",
         "fold-3/model.pt",
         "fold-3/predictions.npz",
         "fold-3/provenance.json"
+      ],
+      "job_id": "64569489",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 3,
+      "dependencies": [
+        "64569488"
       ]
     },
     "satellite": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "satellite/completion.json",
         "satellite/model.pt",
         "satellite/fit_complete.json"
+      ],
+      "job_id": "64569490",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 0,
+      "dependencies": [
+        "64569489"
       ]
     },
     "direct": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "direct/completion.json",
         "direct/model.pt",
         "direct/fit_complete.json"
+      ],
+      "job_id": "64569490",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 1,
+      "dependencies": [
+        "64569489"
       ]
     },
     "overlay": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "overlay/completion.json",
         "overlay/model.pt",
         "overlay/fit_complete.json"
+      ],
+      "job_id": "64569490",
+      "code_version": "60eb3f6c3c12884a",
+      "array_index": 2,
+      "dependencies": [
+        "64569489"
       ]
     },
     "summary": {
-      "status": "not_started",
+      "status": "submitted",
       "expected_artifacts": [
         "summary/completion.json",
         "summary/results.json",
         "summary/performance.csv",
         "summary/oof-verification.json"
-      ]
+      ],
+      "job_id": "64569491",
+      "code_version": "60eb3f6c3c12884a",
+      "dependencies": [
+        "64569490"
+      ],
+      "slurm": {
+        "state": "PENDING",
+        "exit_code": "0:0"
+      }
+    }
+  },
+  "submission_history": [
+    {
+      "jobs": {
+        "prepare": "64569488",
+        "folds": "64569489",
+        "models": "64569490",
+        "summary": "64569491"
+      },
+      "code_version": "60eb3f6c3c12884a",
+      "correction": null
+    }
+  ],
+  "last_reconciliation": {
+    "job_states": {
+      "64569488": {
+        "state": "COMPLETED",
+        "exit_code": "0:0"
+      },
+      "64569488.batch": {
+        "state": "COMPLETED",
+        "exit_code": "0:0"
+      },
+      "64569488.extern": {
+        "state": "COMPLETED",
+        "exit_code": "0:0"
+      },
+      "64569491": {
+        "state": "PENDING",
+        "exit_code": "0:0"
+      },
+      "64569489_0": {
+        "state": "RUNNING",
+        "exit_code": "0:0"
+      },
+      "64569489_0.batch": {
+        "state": "RUNNING",
+        "exit_code": "0:0"
+      },
+      "64569489_0.extern": {
+        "state": "RUNNING",
+        "exit_code": "0:0"
+      },
+      "64569489_[1-3%1]": {
+        "state": "PENDING",
+        "exit_code": "0:0"
+      },
+      "64569490_[0-2%1]": {
+        "state": "PENDING",
+        "exit_code": "0:0"
+      }
     }
   }
 }

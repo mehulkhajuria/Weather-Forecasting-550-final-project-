@@ -77,91 +77,51 @@ scp -r amarel:/scratch/mk2147/cs550-numerical-fix/data/runs/job-JOB_ID data/runs
 
 `NumericalPredictor.predict(x)` returns `rain_mm` shaped `(N,2,32,32)`, explicit `valid` masks, support counts and the validity-rule description. Prediction masks are not learned confidence. The provisional rule requires finite outputs and at least one valid historical numerical feature at a pixel; it still needs validation. `overlay_interleaved` contains four physical prediction/mask channels, with unsupported values set to zero. A future consumer can append these to the six GOES channels, preserving ten channels. Do not use the model's unsupervised mask outputs as confidence. The existing overlay script still bypasses checkpoint normalization and forces masks to one; it has deliberately not been integrated here. Do not use in-sample numerical forecasts to train the final overlay. Chronological out-of-fold generation remains a separate team task.
 
-## Earlier GOES/overlay instructions
+## Forecasting comparisons
 
-The numerical instructions above replace the older weight-only path below. The satellite/overlay code is outside this patch.
+The `forecasting-comparisons` branch adds a frozen experiment plan in `experiments/comparison_manifest.json`. It starts from `numerical-fix` e0a92f9, which already includes models 61615c1. The original numerical checkpoint and results stay unchanged. Veda's finalized replacement NPZ was not available during the audit, so these comparisons use the original verified dataset and remain provisional.
 
-<h1>Step-By-Step Training Instructions</h1>
-1) Download the dataset.<br>
-2) Run
-pip install -r requirements-lock-windows-py313.txt
-<br>
-    - This is to install neuraloperator, pytorch, etc.<br>
-3) There are 3 important files:
-    <br>-   scripts/train_numerical_fnn_with_validity.py
-    <br>-   scripts/train_goes_fnn_with_validity.py
-    <br>-   scripts/train_goes_overlaid_numerical.py
-    <br>-   scripts/inspect_processed_data.py.
+The satellite entry point now loads GOES rather than numerical observations. The three satellite backbones use 6, 36 and 10 interleaved value/mask channels: satellite only, GOES plus historical numerical observations, and GOES plus two predicted rainfall maps. Direct fusion contains 18 physical channels; overlay contains five. Four output channels preserve checkpoint compatibility, but only two are physical rainfall predictions. The output masks are unsupervised and are never used as ground-truth validity. Targets remain separate hourly accumulations ending at +1h and +3h.
 
+All three variants use the same 779 training examples, 192 validation examples and 493 test examples. The October 1/October 11 cutoffs, whole-episode exclusions and 24-hour label-availability embargo come from the numerical split. Of its 1,405 training rows, 626 are warm-up or OOF-boundary exclusions for the matched comparison. The 33 outer-boundary exclusions are separate. Test includes only two rain episodes, and its previous numerical evaluation is disclosed. It is not independent confirmation after unlimited model tuning.
 
+Three numerical fits predict later training blocks. Their fit/selection/prediction counts are 342/224/383, 596/353/286 and 979/256/110. A fourth fit uses 1,059 earlier training rows and 316 internal selection rows to predict outer validation and test. Both fitting and checkpoint-selection labels precede the prediction block's earliest history, with the 24-hour availability embargo. Episode groups are excluded across boundaries. The original checkpoint used outer validation to select epoch 2, so it cannot supply clean outer-validation overlays. These new fits serve OOF construction, not a repeat of that completed numerical experiment.
 
-inspect_processed_data.py is where all of the loading and processing action really is!
+`InterleavedNormalizer` fits only the declared training rows, excludes invalid measurements, preserves binary masks and zero placeholders, and guards near-constant scales. Each compute-node fit first checks real inputs, gradients, optimizer updates and checkpoint reload. Every selected checkpoint is then replayed against its saved validation predictions. Numerical prediction masks mean finite output with at least one supported historical numerical feature at a pixel. This is an explicit, unvalidated support rule, not a learned or calibrated uncertainty estimate.
 
-4) Invoke numerical model training using the command
-```
-python ./scripts/train_numerical_fnn_with_validity.py [left train sampling bound] [right train sampling bound] [left test sampling bound] [right test sampling bound] [checkpoint saving directory] [epochs]
-```
+The fixed default is a 2D FNO with modes (12,12), hidden width 32, four outputs, grid position embedding, seed 550, batch 8, AdamW at 0.003 with weight decay 0.0001, and 100 epochs. Cosine decay runs once over those epochs to 0.00003. Checkpoints are selected by normalized validation MSE. All inputs and targets use training-fitted statistics; reported rainfall errors use inverse-transformed millimeters. No hyperparameter search or extra seeds are scheduled.
 
-Parameters are as such:
-<ul>
-<li> [left train sampling bound] </li>
-<li>[right train sampling bound] - What range of samples will be used for training a model </l1>
-<li>[left test sampling bound] </li>
-<li>[right test sampling bound] - What range of samples will be used on the test data </li>
-<li> [checkpoint saving path] - The path/filename to which a model will be saved </li> 
-<li>[epochs] - How many epochs the model will be trained for </li>
-</ul>
+### Submit and resume
 
-i.e.
-```
-python ./scripts/train_numerical_fnn_with_validity.py 0 80 80 100 ./models/mymodel2 20 > out.json
+Run locally on Windows using the existing numerical environment. The plan is already frozen; do not rerun `comparison_plan.py` over a submitted manifest. The coordinator transfers a versioned source snapshot and submits dependent SLURM jobs. It does not install software or run model computation on login nodes. The existing `.venv-gpu` environment is reused. Array concurrency is capped at one GPU.
+
+```powershell
+# Initial submission only, if the manifest has no submitted stages:
+.\.venv-numerical\Scripts\python.exe scripts/submit_comparisons.py
+
+# One reconciliation at a meaningful phase boundary; no polling loop:
+.\.venv-numerical\Scripts\python.exe scripts/submit_comparisons.py --reconcile
 ```
 
-You can invoke GOES model training similarly
-```
-python ./scripts/train_goes_fnn_with_validity.py [left train sampling bound] [right train sampling bound] [left test sampling bound] [right test sampling bound] [checkpoint saving directory] [epochs]
+The accepted initial chain is input job 64569488, numerical-fold array 64569489 (tasks 0?3), comparison array 64569490 (tasks 0?2: satellite/direct/overlay), and evaluation job 64569491. Each depends on successful completion of its predecessor. CPU preparation uses `main`; training and evaluation use `gpu` with an L40S-compatible `adalovelace` request. Submitted jobs are not recorded as completed until receipts and artifacts have been checked.
+
+Remote outputs are under `/scratch/mk2147/cs550-numerical-fix/experiments/comparison-v1/`. Logs are in its `logs/` directory. Stage folders contain checkpoints, fitted normalization, training history, validation replay checks, smoke reports and completion receipts. Fold NPZs include prediction indices, UTC issuances, horizons, source/checkpoint checksums, physical predictions and explicit masks. The manifest records fitting, selection, prediction and excluded indices, code versions, job IDs and dependencies.
+
+If a stage fails, read its existing log before retrying. Fix the cause, then use `--resume --correction "description of the actual fix"`. Completed fits and stages are reused. Only dependency-pending jobs made impossible by a failed prerequisite can be cancelled for a corrected resume. Queued or running valid jobs are left alone. Resume never starts duplicate active jobs.
+
+When every stage completes, one `--reconcile` retrieves the results into `data/runs/comparisons/comparison-v1/` and verifies transferred artifact hashes. Then replay the three model checkpoints on Windows:
+
+```powershell
+.\.venv-numerical\Scripts\python.exe scripts/submit_comparisons.py --reconcile
+.\.venv-numerical\Scripts\python.exe scripts/verify_comparison_replay.py
 ```
 
-5) Invoke GOES + numerical overlay training using
-```
-python ./scripts/train_goes_overlaid_model.py [numerical_model_checkpoint_path] [left train sampling bound] [right train sampling bound] [left test sampling bound] [right test sampling bound] [checkpoint saving directory] [epochs]
-```
-Only one additional parameter
-<ul>
-<li> [numerical_model_checkpoint_path] - The path/filename where the numerical model is located </li> 
-</ul>
+The replay uses the preserved original `data/runs/numerical-fix/source-supervised.npz`, checks target values/masks/timestamps against cluster outputs and compares all test predictions with rtol 0.0001 and atol 0.00001 mm. Success writes `local-replay.json`. Do not substitute a rebuilt dataset without separately verifying its schema and provenance.
 
-i.e.
+### Results for the report
 
-```
-python ./scripts/train_goes_overlaid_numerical.py ./models/mymodel2 300 375 375 400 ./models/overlaid_model 20
-```
-The numerical model must be trained first before using the overlay model!
+Evaluation uses identical test indices, target masks and horizons for all models. The original numerical predictions are reused. Zero rain and a per-pixel, per-horizon climatology fitted on the 779 matching training rows are included. Causal persistence is unavailable because the archive does not establish real-time MRMS Pass2 receipt.
 
-<h1>Possible Points of Error</h1>
-<h2>Loss function calculation in MaskedMSE</h2>
-<ul>
-    <li>Currently loss is calculated with a custom class MaskedMeanSquaredError, which is a copy of neuralop.MeanSquaredError that takes into account interleaved masks in the channel axis.
-    </l1>
-    <li> This loss function may not be sufficient for our purposes - maybe use a different lossf
-    </li>
-    <li> The use of the validity mask may be incorrect - it is taken out of the predict/truth y-tensors when calculating MSE, and it is primarily used so that its sum (how many 1s there are) can divide each MSE
-    </li>
-</ul>
-<h2>Validity mask usage</h2>
-<ul>
-    <li>The validity mask is provided to the model directly, it is folded directly into the input channel. The model must "learn" the use of the validity mask
-    </l1>
-    <li> The use of the validity mask must not be normalized when fed into both input and output tensors
-    </li>
-</ul>
-<h2>Pre-Training Data Preprocessing</h2>
-<ul>
-    <li>Normalization must be applied to the input and output tensors AND it must not take into account or normalize validity masks
-    <li> Need to take a look at provide_normalizer() - it may be taking into accoun the validity mask for normalization
-</ul>
-<h2>Model Configuration</h2>
-<ul>
-    <li>Current optimizer is AdamW; Scheduler is CosineAnnealingLR (i don't really know what those are)</li>
-    <li>We are basically running the default settings on FNO</li>
-</ul>
+The summary stage writes `results.json`, `performance.csv`, `performance.tex`, `oof-verification.json`, `numerical-development-review.json`, matched rainy/dry forecast PNG/PDFs and `paper_presentation_updates.txt`. Scores include physical MSE, RMSE and MAE, CSI/precision/recall at 0.1, 1 and 5 mm per hour, false alarms, misses, rainy/dry subsets and individual held-out episodes. Undefined ratios remain null. Model configuration, epoch selection, hardware, training time and inference costs are recorded. Overlay first-stage and second-stage costs are identified separately.
+
+The development review uses only original training/validation labels and history to investigate early checkpoint selection and weak intense-rain detection. No checkpoint is reselected using test performance. Report updates must retain the original-dataset, two-episode, prior-test-exposure and retrospective-latency limitations. Source datasets, environments, weights and large logs remain outside Git. The paper and presentation branches are not changed by these scripts.
