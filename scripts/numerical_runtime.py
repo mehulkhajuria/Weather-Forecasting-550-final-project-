@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import importlib.metadata
+from contextlib import contextmanager
 
 import numpy as np
 import torch
@@ -11,6 +12,25 @@ from inspect_processed_data import MaskedMSELoss, provide_normalizer
 FEATURES = ['temperature_c', 'dewpoint_c', 'humidity_pct', 'wind_speed_mps', 'pressure_hpa']
 LOSS = MaskedMSELoss()
 FORMAT = 'weather550-numerical-v1'
+
+
+def configure_precision():
+    """Numerical training uses IEEE FP32, matching CPU inference rather than TF32."""
+    torch.backends.cuda.matmul.fp32_precision='ieee'
+    torch.backends.cudnn.conv.fp32_precision='ieee'
+
+
+@contextmanager
+def inference_precision():
+    # Restore process settings so a future consumer does not change GOES policy.
+    matmul=torch.backends.cuda.matmul.fp32_precision
+    convolution=torch.backends.cudnn.conv.fp32_precision
+    configure_precision()
+    try:
+        yield
+    finally:
+        torch.backends.cuda.matmul.fp32_precision=matmul
+        torch.backends.cudnn.conv.fp32_precision=convolution
 
 
 def utc_seconds(values):
@@ -164,6 +184,9 @@ def save_predictor(filename, model, in_norm, out_norm, config, metadata, optimiz
                'input_normalizer': in_norm.state_dict(), 'output_normalizer': out_norm.state_dict(),
                'metadata': metadata, 'versions': {k: importlib.metadata.version(k)
                    for k in ['torch','neuraloperator','numpy']}}
+    payload['precision_policy']={'inference':'ieee',
+        'training_cuda_matmul':torch.backends.cuda.matmul.fp32_precision,
+        'training_cudnn_convolution':torch.backends.cudnn.conv.fp32_precision}
     if optimizer is not None: payload['optimizer_state'] = optimizer.state_dict()
     if scheduler is not None: payload['scheduler_state'] = scheduler.state_dict()
     temporary = filename.with_suffix(filename.suffix+'.part')
@@ -191,13 +214,16 @@ class NumericalPredictor:
     def predict(self, x):
         check_interleaved(x,30)
         x = x.to(next(self.model.parameters()).device)
-        normalized = self.model(self.in_norm.transform(x))
+        with inference_precision():
+            normalized = self.model(self.in_norm.transform(x))
         physical = self.out_norm.inverse_transform(normalized)
         if physical.shape != (len(x),4,32,32) or not torch.isfinite(physical).all():
             raise FloatingPointError('Numerical output must be finite (N,4,32,32)')
         count = (x[:,1::2]>.5).sum(1,keepdim=True)
+        valid=(count>0).expand(-1,2,-1,-1)
+        overlay=interleave(torch.where(valid,physical[:,0::2],0.),valid)
         return {'rain_mm':physical[:,0::2], 'normalized_interleaved':normalized,
-                'physical_interleaved':physical, 'valid':(count>0).expand(-1,2,-1,-1),
+                'physical_interleaved':physical, 'valid':valid, 'overlay_interleaved':overlay,
                 'input_support_count':count, 'horizons_hours':[1,3],
                 'validity_rule':'any valid historical numerical feature at the pixel; finite output required',
                 'validity_rule_validated':False,

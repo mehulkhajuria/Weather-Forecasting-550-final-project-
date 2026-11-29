@@ -32,6 +32,20 @@ def test_empty_target_cannot_report_zero_error():
     with pytest.raises(ValueError,match='no valid'): calc_error(y=torch.zeros(1,4,32,32),y_pred=torch.zeros(1,4,32,32))
 
 
+def test_physical_metrics_keep_horizons_and_units():
+    from numerical_runtime import physical_metrics
+    values=torch.ones(1,2,32,32); values[:,1]=2
+    y=interleave(values,torch.ones_like(values))
+    prediction=interleave(values*2,torch.zeros_like(values))
+    metrics=physical_metrics(y,prediction)
+    assert metrics['+1h']['mse_mm2']==1 and metrics['+3h']['mse_mm2']==4
+    assert metrics['all']['mse_mm2']==2.5
+    assert metrics['all']['rmse_mm']==pytest.approx(2.5**.5)
+    assert metrics['all']['mae_mm']==1.5 and metrics['all']['zero_mse_mm2']==2.5
+    assert metrics['all']['event_thresholds_mm_per_hour']['1.0']['csi']==1
+    assert metrics['all']['event_thresholds_mm_per_hour']['5.0']['csi'] is None
+
+
 def test_normalization_preserves_masks_missing_zeros_and_training_statistics():
     train=paired(); train[:,1,0,0]=0; train[:,0,0,0]=0
     normalizer=InterleavedNormalizer.fit(train)
@@ -42,7 +56,8 @@ def test_normalization_preserves_masks_missing_zeros_and_training_statistics():
     restored=normalizer.inverse_transform(normalized)
     valid=train[:,1::2].bool()
     torch.testing.assert_close(restored[:,0::2][valid],train[:,0::2][valid],atol=2e-5,rtol=2e-6)
-    normalizer.transform(paired()+100)
+    heldout=paired(); heldout[:,0::2]+=100
+    normalizer.transform(heldout)
     for k,v in before.items(): assert torch.equal(v,normalizer.state_dict()[k])
 
 
@@ -53,12 +68,20 @@ def test_constant_channels_are_finite_and_masks_are_exact():
     assert torch.isfinite(n.transform(x*2)).all()
 
 
-@pytest.mark.xfail(strict=True,reason='Shared UnitGaussianNormalizer adds eps to odd mask std; isolated wrapper preserves masks')
+@pytest.mark.xfail(strict=True,raises=AssertionError,reason='Shared UnitGaussianNormalizer adds eps to odd mask std; isolated wrapper preserves masks')
 def test_shared_normalizer_mask_issue_for_owner_review():
     from inspect_processed_data import provide_normalizer
     x=paired()
     shared=provide_normalizer([{'x':row} for row in x],'x',30)
     assert torch.equal(shared.transform(x)[:,1::2],x[:,1::2])
+
+
+@pytest.mark.xfail(strict=True,raises=AssertionError,reason='Shared transform shifts missing zero placeholders; numerical wrapper rezeros them')
+def test_shared_normalizer_missing_zero_issue_for_owner_review():
+    from inspect_processed_data import provide_normalizer
+    x=paired(); x[:,1,0,0]=0; x[:,0,0,0]=0
+    shared=provide_normalizer([{'x':row} for row in x],'x',30)
+    assert torch.all(shared.transform(x)[:,0,0,0]==0)
 
 
 def test_checkpoint_reload_and_overlay_contract(tmp_path):
@@ -67,8 +90,11 @@ def test_checkpoint_reload_and_overlay_contract(tmp_path):
     inn,out=InterleavedNormalizer.fit(x),InterleavedNormalizer.fit(y)
     config={'n_modes':(2,2),'hidden_channels':4,'in_channels':30,'out_channels':4,'positional_embedding':'grid'}
     model=FNO(**config); predictor=NumericalPredictor(model,inn,out,{})
+    precision_before=(torch.backends.cuda.matmul.fp32_precision,torch.backends.cudnn.conv.fp32_precision)
     before=predictor.predict(x)
+    assert (torch.backends.cuda.matmul.fp32_precision,torch.backends.cudnn.conv.fp32_precision)==precision_before
     path=tmp_path/'model.pt'; save_predictor(path,model,inn,out,config,{})
+    assert torch.load(path,weights_only=True)['precision_policy']['inference']=='ieee'
     reloaded=NumericalPredictor.load(path).predict(x)
     torch.testing.assert_close(before['rain_mm'],reloaded['rain_mm'],rtol=0,atol=0)
     assert reloaded['rain_mm'].shape==(2,2,32,32)
@@ -77,10 +103,15 @@ def test_checkpoint_reload_and_overlay_contract(tmp_path):
     assert reloaded['horizons_hours']==[1,3]
     assert not reloaded['validity_rule_validated'] and not reloaded['learned_mask_channels_used']
     # Future overlay consumer: 6 GOES channels + 4 physical prediction/mask channels.
-    overlay=interleave(reloaded['rain_mm'],reloaded['valid'])
+    overlay=reloaded['overlay_interleaved']
     assert torch.cat((paired(6),overlay),dim=1).shape==(2,10,32,32)
     unsupported=torch.zeros_like(x)
-    assert not NumericalPredictor.load(path).predict(unsupported)['valid'].any()
+    unsupported_prediction=NumericalPredictor.load(path).predict(unsupported)
+    assert not unsupported_prediction['valid'].any()
+    assert torch.all(unsupported_prediction['overlay_interleaved']==0)
+    broken=NumericalPredictor.load(path)
+    broken.model.forward=lambda inputs: torch.full((len(inputs),4,32,32),float('nan'))
+    with pytest.raises(FloatingPointError,match='finite'): broken.predict(x)
 
 
 def test_incompatible_input_and_legacy_checkpoint_rejected(tmp_path):
@@ -88,6 +119,8 @@ def test_incompatible_input_and_legacy_checkpoint_rejected(tmp_path):
     with pytest.raises(ValueError,match='Expected'): check_interleaved(paired(28),30)
     x=paired(); x[:,1]=.25
     with pytest.raises(ValueError,match='binary'): check_interleaved(x,30)
+    x=paired(); x[:,0,0,0]=float('nan')
+    with pytest.raises(ValueError,match='finite'): check_interleaved(x,30)
     torch.save({'model_state':{}},tmp_path/'old.pt')
     with pytest.raises(ValueError,match='preprocessing'): NumericalPredictor.load(tmp_path/'old.pt')
 

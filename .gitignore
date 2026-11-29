@@ -23,6 +23,9 @@ data/processed/*
 *.parquet
 data/demo/
 data/runs/
+wheels/
+cs550-*.log
+slurm-*.out
 *.part
 *.pt
 *.pth

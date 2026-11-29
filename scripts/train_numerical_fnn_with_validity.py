@@ -11,7 +11,7 @@ from neuralop.models import FNO
 from neuralop.training import AdamW
 from torch.utils.data import DataLoader, TensorDataset
 from numerical_runtime import (InterleavedNormalizer, NumericalPredictor, calc_error,
-                               load_data, physical_metrics, save_predictor)
+                               load_data, physical_metrics, save_predictor, configure_precision)
 
 
 def main():
@@ -30,6 +30,7 @@ def main():
     p.add_argument('--seed',type=int,default=550)
     args=p.parse_args()
     if min(args.epochs,args.batch_size,args.threads)<1: p.error('Epochs, batch size and threads must be positive')
+    configure_precision()
     torch.set_num_threads(args.threads); torch.manual_seed(args.seed); np.random.seed(args.seed)
     x,y,info=load_data(args.data)
     split=None
