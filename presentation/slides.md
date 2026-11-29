@@ -1,123 +1,70 @@
-# CS550 revised presentation
+# CS550 final working presentation
 
-12 presentation-ready slides, one hidden Results working slide, and three reference/source appendix slides. Speaking assignments are tentative. Suggested narration: 840 seconds. The PDF preview includes the hidden slide for editing review.
+16 main slides plus three reference/source appendix slides. All 19 slides are visible. Slides 9–11, 13–14 reserve editable space for unfinished model work and results; slide 16 reserves the final takeaway. Speaking assignments are tentative. The suggested completed-talk timing is 875 seconds plus transitions.
 
 ## 1. Title
 
-Tentative speaker: Veda; confirm with the group. Suggested time: 25 seconds.
+Suggested speaker: Veda; 20 seconds when complete.
 
-Real observed GOES-19 C13 image: August 20, 2026, scan start 22:56:17 UTC. Data acquisition is finished; model comparisons are in progress.
-
-Preserved source explanations (reference only):
-Title
-
-Tentative speaker: Veda. Suggested time: 25 seconds.
-
-Introduce the group and distinguish the completed data contribution from the planned forecasting comparison. This is a research draft, not a report of trained-model performance. The title follows the original revised proposal.
+Introduce the project and group. The GOES field is an observed C13 image from August 20, 2026, scan start 22:56:17 UTC. We have finished the data pipeline; model experiments and conclusions remain open.
 
 Sources:
 
 - https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
+- paper/evidence.json
+
+## 2. The Forecasting Problem
+
+Suggested speaker: Veda; 50 seconds when complete.
+
+Rainfall can move, strengthen or weaken over a few hours. Cloud-top infrared structure is indirect evidence of surface precipitation, while stations are local. The image is observed MRMS rainfall for the hour ending August 21 at 00:00 UTC, not a prediction. It is the +1h label of the selected August 20 23:00 issuance; selection by maximum mean target rainfall is documented in the figure script.
 
 Sources:
-https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-paper/evidence.json
 
-## 2. Introduction
+- https://www.nssl.noaa.gov/projects/mrms/operational/tables.php
+- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
+- paper/evidence.json
 
-Tentative speaker: Veda; confirm with the group. Suggested time: 65 seconds.
+## 3. Why Combine the Observations?
 
-Observed one-hour rainfall ending August 21 at 00:00 UTC, the +1h target for issuance August 20 at 23:00 UTC. Selected by largest mean +1h rain in the original figure script. This is neither a forecast nor a representative-case claim.
+Suggested speaker: Veda; 45 seconds when complete.
 
-Preserved source explanations (reference only):
-Motivation and research question
-
-Tentative speaker: Veda. Suggested time: 65 seconds.
-
-Explain why a satellite-only comparison is necessary but insufficient: adding any station information might improve predictions. The key comparison is overlay versus direct features. The overlay contains numerical-model predictions of future precipitation, not observed future MRMS labels. Short-term rain forecasting motivates the study; no operational deployment or model advantage has been demonstrated.
+GOES supplies cloud patterns across the domain. TTN/EWR supply local surface measurements, including temperature, dew point, humidity, wind and pressure. Interpolating two stations does not create a dense atmospheric analysis. This motivates fusion but is not evidence of improved forecasts. MetNet-3 provides broader context for combining sparse and dense observations.
 
 Sources:
 
 - https://arxiv.org/abs/2306.06079
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
+- https://registry.opendata.aws/noaa-goes/
+- https://mesonet.agron.iastate.edu/request/download.phtml
 
-Sources:
-https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
+## 4. Previous Work with Fourier Models
 
-## 3. Project Goal
+Suggested speaker: Veda; 70 seconds when complete.
 
-Tentative speaker: Veda; confirm with the group. Suggested time: 65 seconds.
-
-The direct-feature control isolates the value of the intermediate rainfall representation. A satellite-only comparison instead tests whether numerical information helps at all. Overlays contain predictions, never observed future targets.
-
-Preserved source explanations (reference only):
-Motivation and research question
-
-Tentative speaker: Veda. Suggested time: 65 seconds.
-
-Explain why a satellite-only comparison is necessary but insufficient: adding any station information might improve predictions. The key comparison is overlay versus direct features. The overlay contains numerical-model predictions of future precipitation, not observed future MRMS labels. Short-term rain forecasting motivates the study; no operational deployment or model advantage has been demonstrated.
-
-Sources:
-
-- https://arxiv.org/abs/2306.06079
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-
-Direct fusion versus learned overlay
-
-Tentative speaker: Angelo. Suggested time: 90 seconds.
-
-Start with satellite only. Direct fusion appends 15 physical numerical-history channels to three GOES channels. The overlay model instead appends two numerical-model forecasts to three GOES channels. These are predicted future rainfall maps; no observed future MRMS may be included. Current experimental overlay code uses 8 channels because masks are interleaved with the three satellite frames. Do not confuse that implementation count with the 5 physical channels here. Confirm final mask/normalization handling, actual satellite-only training entry point and direct-fusion implementation. The paper separates these proposed architectures from completed experiments.
-
-Sources:
-
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/0438d76
-- paper/main.tex, Section 5
-- paper/completion_checklist.md
-
-Sources:
-paper/main.tex, Sections 1 and 5
-
-## 4. Related Work
-
-Tentative speaker: Veda; confirm with the group. Suggested time: 65 seconds.
-
-Four concise references are on screen. FNO and AFNO remain distinct. Johncox retrieves current rainfall, while we forecast future hourly amounts. SEVIR, NowcastNet, AFNO and Latent-EnSF remain in the paper and reference appendix.
-
-Preserved source explanations (reference only):
-Related work
-
-Tentative speaker: Veda. Suggested time: 55 seconds.
-
-FNO is the planned backbone; AFNO and FourCastNet are related architectures, not interchangeable names. Johncox is the closest satellite-FNO reference but performs retrieval rather than forecasting. SEVIR uses radar VIL, which is not our hourly-mm target, and is not the actual dataset. MetNet-3 learns from sparse and dense observations. NowcastNet uses radar and physics-conditional learning. Latent-EnSF is an additional sparse-assimilation reference in the paper. Avoid comparing published scores across incompatible datasets.
+Li motivates Fourier-space spatial operators; Guibas introduces the distinct AFNO token mixer. FourCastNet uses AFNO for dense global reanalysis forecasting. Johncox connects GOES observations with FNO, but retrieves contemporaneous rainfall rather than future accumulations. Our planned satellite backbone is a 2D FNO, not an interchangeable AFNO or generic Fourier neural network. MetNet-3, SEVIR and NowcastNet remain related context in the paper and appendix.
 
 Sources:
 
 - https://arxiv.org/abs/2010.08895
-- https://arxiv.org/abs/2111.13587
+- https://openreview.net/forum?id=EXHG-A3jlM
 - https://arxiv.org/abs/2202.11214
 - https://doi.org/10.1029/2024JH000531
-- https://proceedings.neurips.cc/paper_files/paper/2020/hash/fa78a16157fed00d7a80515818432169-Abstract.html
-- https://arxiv.org/abs/2306.06079
-- https://doi.org/10.1038/s41586-023-06184-4
+
+## 5. Our Research Question
+
+Suggested speaker: Veda; 55 seconds when complete.
+
+Does a numerical predictor help by turning historical measurements into two predicted future rainfall maps, beyond direct access to those measurements? Satellite only controls for adding numerical information; direct fusion controls for the learned representation. No observed future MRMS map is an input. These are proposed comparisons, not completed experiments.
 
 Sources:
-https://arxiv.org/abs/2010.08895
-https://arxiv.org/abs/2202.11214
-https://doi.org/10.1029/2024JH000531
-https://arxiv.org/abs/2306.06079
 
-## 5. Data Sources
+- paper/main.tex, Sections 1 and 5
 
-Tentative speaker: Mehul; confirm with the group. Suggested time: 70 seconds.
+## 6. The Weather Data
 
-Domain and station coordinates are unchanged. GOES product is ABI-L2-CMIPC C13. MRMS is MultiSensor_QPE_01H_Pass2. Numerical feature order is temperature_c, dewpoint_c, humidity_pct, wind_speed_mps, pressure_hpa. Irradiance is absent. The map is an original project figure using actual station coordinates and attributed Census boundaries.
+Suggested speaker: Mehul; 65 seconds when complete.
 
-Preserved source explanations (reference only):
-Weather sources and geography
-
-Tentative speaker: Mehul. Suggested time: 65 seconds.
-
-Use the map to locate TTN at 40.2768 N, 74.8159 W and EWR at 40.6827 N, 74.1693 W. Five numerical features are in fixed order: temperature C, dewpoint C, humidity percent, wind m/s, pressure hPa. Solar irradiance was discussed in the proposal but is absent from the verified dataset. The surrounding domain includes offshore and neighboring areas. Boundaries are Census 2025; station coordinates come from the actual cached CSV.
+GOES-19 ABI-L2-CMIPC C13 supplies brightness temperature in K. IEM TTN/EWR ASOS supplies temperature C, dew point C, humidity %, wind m/s and pressure hPa, in that order. NOAA MRMS MultiSensor_QPE_01H_Pass2 supplies separate hourly rainfall labels in mm. The shared grid is 32×32 over 39.2–41.2 N and 75.3–73.0 W. TTN is (40.2768,-74.8159), EWR (40.6827,-74.1693). Solar irradiance is absent. Boundaries are from the Census Bureau.
 
 Sources:
 
@@ -126,242 +73,119 @@ Sources:
 - https://www.nssl.noaa.gov/projects/mrms/operational/tables.php
 - https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2025.html
 
-Sources:
-https://registry.opendata.aws/noaa-goes/
-https://mesonet.agron.iastate.edu/request/download.phtml
-https://www.nssl.noaa.gov/projects/mrms/operational/tables.php
-https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2025.html
+## 7. Building the Dataset
 
-## 6. Data Collection and Preprocessing
+Suggested speaker: Mehul; 75 seconds when complete.
 
-Tentative speaker: Mehul; confirm with the group. Suggested time: 80 seconds.
-
-Redrawn from the existing pipeline figure for projection. Preserve the acquisition, cache, projection, temporal and unit details from the source notes. MRMS stays labels only. +3h is the hour (t+2h,t+3h], not three-hour cumulative rain. Inputs and labels may cross the study boundaries.
-
-Preserved source explanations (reference only):
-Completed forecasting data pipeline
-
-Tentative speaker: Mehul. Suggested time: 60 seconds.
-
-Walk through the three source paths. Causal GOES and ASOS histories are inputs; future MRMS is supervision only. The source-to-tensor pipeline is complete, but arrows do not imply models have been trained. All grids have the same coordinates; masks preserve missing measurements. Acquisition, projection, temporal alignment and tensors were left unchanged in this writing task.
+This pipeline is implemented. Cached source files are reused in bounded batches. GOES must be published by each historical tick and no more than 20 minutes old; native projection and bilinear sampling require all contributing DQF values to be zero. ASOS selects reports 10–90 minutes before each tick, converts units and applies feature-specific IDW within 110 km. MRMS checks GRIB2 identity, geometry and valid time before nearest-neighbor sampling. History is t−2h,t−1h,t. Targets cover (t,t+1h] and (t+2h,t+3h], never a three-hour sum. Missing values have masks and zero placeholders. Input history and labels may cross study boundaries.
 
 Sources:
 
 - https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-- docs/REAL_DATA_VERIFICATION.json
 - paper/main.tex, Section 3
 
-Preprocessing and quality verification
+## 8. Dataset and Validation
 
-Tentative speaker: Mehul. Suggested time: 65 seconds.
+Suggested speaker: Mehul; 85 seconds when complete.
 
-Numerical processing is past-only selection and feature-specific inverse-distance interpolation within 110 km. GOES uses native projection metadata, bilinear sampling and contributing-pixel DQF zero. MRMS uses verified GRIB identity and nearest-neighbor resampling. The existing 57 tests passed during draft preparation. The prior raw verifier reported 6,468 GOES and 6,456 MRMS point comparisons across 4,308 referenced raw files: three locations each, not every pixel. The raw verifier was not rerun for this writing task. The 12- and 72-sample regression results are recorded unchanged. Rainy means any positive pixel across either future target map, not a storm count.
+The study spans August 1 through October 31, 2026: 2,208 possible hourly issuances, all attempted; 2,123 retained and 85 excluded. Exclusions are 53 unavailable MRMS targets, 8 unavailable causal GOES histories and 24 GOES quality failures across 16 gaps. Rainy/dry counts are 923/1,200; rainy means any positive valid target pixel at either horizon. Numerical validity is 79.06%; retained GOES and targets are 100% valid. Daily bars preserve the existing verified counts. The 57 tests and 12,924 raw-point checks are recorded validation, not new forecast scores or rerun in this slide revision. Raw checks cover three locations per referenced file: 6,468 GOES and 6,456 MRMS. All original 12- and 72-sample regression records remain unchanged.
 
 Sources:
 
 - https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-- docs/RAW_ALIGNMENT_VERIFICATION.json
 - docs/REAL_DATA_VERIFICATION.json
-- paper/evidence.json
-
-Tensor contract and architecture interface
-
-Tentative speaker: Angelo. Suggested time: 60 seconds.
-
-N is 2,123. The stored time and feature axes are unchanged; a 2D model folds them into channels without rewriting the dataset. Matching Boolean masks and UTC source timestamps accompany these arrays. Current branch wrappers interleave masks with physical channels: 30 numerical, 6 GOES and 4 value/mask output channels. Only two physical target maps exist. They are distinct one-hour amounts, not a three-hour sum or an output temporal-convolution axis. Model output normalization and inverse transforms remain to be confirmed.
-
-Sources:
-
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/0438d76
-- paper/main.tex, Table 1 and Section 5
-
-Sources:
-paper/figures/pipeline.pdf
-paper/main.tex, Section 3
-https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-
-## 7. Dataset
-
-Tentative speaker: Mehul; confirm with the group. Suggested time: 70 seconds.
-
-Each bar is one actual day, with its exact fraction of retained hourly issuances blue and excluded hours amber. This simplifies the original hourly coverage chart and does not locate the specific rejected UTC hours. Monthly denominators and counts are computed from the verified JSON. The missing September 31 bar is not a calendar day. Exclusions remain 53 MRMS, 8 causal GOES, 24 GOES quality. Rainy/dry definitions and the 16 exact gaps are unchanged.
-
-Preserved source explanations (reference only):
-Study-period coverage
-
-Tentative speaker: Mehul. Suggested time: 65 seconds.
-
-Read the coverage image as a day-by-UTC-hour calendar. The full candidate interval ends November 1 at 00:00 exclusive. Retained issuance coverage begins August 1 00:00 and ends October 31 23:00. There are 16 exact missing intervals, recorded in the manifest; the gray September 31 column is not a day. Rejected-hour counts differ from missing-source counts because sources support overlapping samples. Boundary requests include July 31 history and targets through November 1 02:00.
-
-Sources:
-
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-- docs/REAL_DATA_VERIFICATION.json: coverage.hours and missing_intervals
-
-Preprocessing and quality verification
-
-Tentative speaker: Mehul. Suggested time: 65 seconds.
-
-Numerical processing is past-only selection and feature-specific inverse-distance interpolation within 110 km. GOES uses native projection metadata, bilinear sampling and contributing-pixel DQF zero. MRMS uses verified GRIB identity and nearest-neighbor resampling. The existing 57 tests passed during draft preparation. The prior raw verifier reported 6,468 GOES and 6,456 MRMS point comparisons across 4,308 referenced raw files: three locations each, not every pixel. The raw verifier was not rerun for this writing task. The 12- and 72-sample regression results are recorded unchanged. Rainy means any positive pixel across either future target map, not a storm count.
-
-Sources:
-
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
 - docs/RAW_ALIGNMENT_VERIFICATION.json
-- docs/REAL_DATA_VERIFICATION.json
-- paper/evidence.json
 
-Sources:
-docs/REAL_DATA_VERIFICATION.json: coverage.hours
-https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
+## 9. Preparing Inputs for the Models
 
-## 8. Data Validation
+Suggested speaker: Angelo / Veda; 30 seconds when complete.
 
-Tentative speaker: Mehul; confirm with the group. Suggested time: 65 seconds.
-
-Integrity findings, not forecast scores. The 57 tests passed with warnings as errors in the original session; editorial changes do not alter them. The 12,924 raw checks are recorded results, not rerun here. They cover three locations in each of 4,308 referenced files. The pilot and 72-sample regression references stay unchanged.
-
-Preserved source explanations (reference only):
-Preprocessing and quality verification
-
-Tentative speaker: Mehul. Suggested time: 65 seconds.
-
-Numerical processing is past-only selection and feature-specific inverse-distance interpolation within 110 km. GOES uses native projection metadata, bilinear sampling and contributing-pixel DQF zero. MRMS uses verified GRIB identity and nearest-neighbor resampling. The existing 57 tests passed during draft preparation. The prior raw verifier reported 6,468 GOES and 6,456 MRMS point comparisons across 4,308 referenced raw files: three locations each, not every pixel. The raw verifier was not rerun for this writing task. The 12- and 72-sample regression results are recorded unchanged. Rainy means any positive pixel across either future target map, not a storm count.
+Reserved for confirmed modeling preprocessing, separate from completed acquisition. The stored arrays remain X_goes (N,3,1,32,32), X_numerical (N,3,5,32,32), Y_rain_mm (N,2,32,32). A 2D approach can fold history into 3 satellite and 15 numerical physical channels; masks add channels. Do not describe train-only normalization, mask handling, embeddings, additional transforms or actual final input shapes as implemented until confirmed. Preserve the checklist questions about interleaved masks, appended overlay normalization, inverse transforms, test normalizers and masked-loss numerator.
 
 Sources:
 
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-- docs/RAW_ALIGNMENT_VERIFICATION.json
-- docs/REAL_DATA_VERIFICATION.json
-- paper/evidence.json
+- paper/main.tex, Sections 5–6
+- paper/completion_checklist.md
 
-Sources:
-docs/REAL_DATA_VERIFICATION.json
-docs/RAW_ALIGNMENT_VERIFICATION.json
+## 10. The Numerical Forecasting Model
 
-## 9. Model Architecture
+Suggested speaker: Angelo; 40 seconds when complete.
 
-Tentative speaker: Angelo; confirm with the group. Suggested time: 100 seconds.
-
-GOES history has 3 physical channels; 3×5 numerical history gives 15. Direct fusion has 18 physical channels and overlay fusion 5 before masks. The stored tensors remain unchanged. The numerical-only model predicts the two future maps; it never receives future MRMS predictors. Both satellite FNO variants output +1h and +3h hourly rain maps. Mask interleaving yields 6 GOES, 30 numerical and 8 experimental overlay inputs. Confirm the current model implementation rather than treat these routes as trained systems. Checklist concerns about normalization, masking and OOF remain unresolved.
-
-Preserved source explanations (reference only):
-Tensor contract and architecture interface
-
-Tentative speaker: Angelo. Suggested time: 60 seconds.
-
-N is 2,123. The stored time and feature axes are unchanged; a 2D model folds them into channels without rewriting the dataset. Matching Boolean masks and UTC source timestamps accompany these arrays. Current branch wrappers interleave masks with physical channels: 30 numerical, 6 GOES and 4 value/mask output channels. Only two physical target maps exist. They are distinct one-hour amounts, not a three-hour sum or an output temporal-convolution axis. Model output normalization and inverse transforms remain to be confirmed.
+Reserved for the numerical-only predictor: historical numerical observations lead to two predicted hourly rainfall maps ending at +1h and +3h. It is both a baseline and the first stage of the overlay. The diagram area deliberately contains no final layers, dimensions, Fourier modes, hyperparameters or checkpoint claims. Confirm the architecture, valid-mask convention, normalization and physical-unit inverse transform from the actual run.
 
 Sources:
 
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/0438d76
-- paper/main.tex, Table 1 and Section 5
-
-Direct fusion versus learned overlay
-
-Tentative speaker: Angelo. Suggested time: 90 seconds.
-
-Start with satellite only. Direct fusion appends 15 physical numerical-history channels to three GOES channels. The overlay model instead appends two numerical-model forecasts to three GOES channels. These are predicted future rainfall maps; no observed future MRMS may be included. Current experimental overlay code uses 8 channels because masks are interleaved with the three satellite frames. Do not confuse that implementation count with the 5 physical channels here. Confirm final mask/normalization handling, actual satellite-only training entry point and direct-fusion implementation. The paper separates these proposed architectures from completed experiments.
-
-Sources:
-
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/0438d76
 - paper/main.tex, Section 5
 - paper/completion_checklist.md
 
-Sources:
-paper/main.tex, Section 5
-paper/completion_checklist.md
+## 11. Satellite and Fusion Models
 
-## 10. Training and Evaluation
+Suggested speaker: Veda; 55 seconds when complete.
 
-Tentative speaker: Angelo; confirm with the group. Suggested time: 105 seconds.
-
-Conceptual blocks, not final split dates. A is warm-up and excluded from overlay-stage fitting. Purge shared histories and targets, including station lookback, and require earlier fitting labels to have become available. Pass2 delay is not reconstructed and needs a documented rule. Use matched post-warm-up fitting samples and held-out targets for all variants. Keep episodes together. Preserve train-only transforms and masked loss checks. Final splits, thresholds, parameters, hardware and checkpoint evidence remain unconfirmed.
-
-Preserved source explanations (reference only):
-Chronological overlays and split leakage
-
-Tentative speaker: Angelo. Suggested time: 80 seconds.
-
-Explain the first fold: train a numerical predictor on warm-up A, then predict B. Train a new eligible earlier-only predictor for C, and so on. A has no leakage-free second-stage training predictions and is excluded. All baselines should use the same post-warm-up fitting samples for a matched comparison. Eligibility includes target end plus defensible publication delay, not merely issuance order. MRMS Pass2 is delayed, so online first-stage retraining and persistence require explicit availability treatment. Keep whole episodes together where feasible and purge shared input/target windows including station lookback. Current branch code does not establish this orchestration.
+Three editable rows await confirmed diagrams. Satellite only uses the GOES history; direct fusion adds historical numerical fields; learned fusion adds the numerical model’s two predicted future rainfall maps. Physical-channel concepts are 3,18,5 respectively before masks, not finalized input counts. Store histories unchanged and reshape only on the model side. Actual layer counts, channels, embeddings, masks and trained configurations must come from the model authors. Future MRMS remains labels only.
 
 Sources:
 
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/0438d76
-- paper/main.tex, Section 6
+- paper/main.tex, Section 5
+- paper/completion_checklist.md
 
-Experimental design and evaluation
+## 12. Training and Evaluation
 
-Tentative speaker: Angelo. Suggested time: 70 seconds.
+Suggested speaker: Angelo; 90 seconds when complete.
 
-Compare causal reference, numerical only, satellite only, direct fusion, and learned overlay. MAE and RMSE remain in mm after inverse transforms. CSI needs predefined hourly-mm thresholds and empty-denominator rules. Pixel-average errors may reward almost-zero predictions when dry cells dominate, so report rainy/dry and episode-specific behavior. If causal rainfall persistence cannot be supported by the existing archive, disclose that limitation and use a clearly labeled zero-rain or training-only climatology control. Neither reference has been evaluated here. Final hyperparameters, epochs, optimizer, seeds, hardware and checkpoint policy need execution records, not copied code defaults.
+The chronology diagram is a proposed forward-chaining scheme, not selected dates. A is warm-up and has no second-stage training overlays. To predict a block, fit the numerical model on earlier eligible blocks only; fitting labels must have ended and become available before that cutoff. Purge overlapping history/target windows including station lookback, and keep whole episodes together where feasible. Use matched post-warm-up examples and forecast horizons across baselines, train-only normalization, and mask-aware losses. Pass2 label latency is not reconstructed; causal persistence cannot assume delayed rainfall was available at issuance. Report MAE/RMSE in mm and CSI, precision/recall with predefined thresholds and empty-denominator rules; include rainy/dry and episode analyses. Normalizers, dates, settings and run records remain unconfirmed.
 
 Sources:
 
 - paper/main.tex, Sections 6–7
-- https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/0438d76
+- paper/completion_checklist.md
 
-Sources:
-paper/main.tex, Sections 6–7
-paper/completion_checklist.md
+## 13. Results
 
-## 11. Results (working slide / appendix)
+Suggested speaker: Group; 45 seconds when complete.
 
-Tentative speaker: Veda; confirm with the group. Suggested time: 0 seconds.
-
-Hidden, editable working slide. Replace the two regions with measured held-out results and genuine forecast comparisons. The detailed metrics table remains in the paper. Do not unhide until results exist.
-
-Preserved source explanations (reference only):
-Results placeholder
-
-Tentative speaker: Veda. Suggested time: 45 seconds.
-
-Do not narrate a winner or read pending entries as zero. Replace the native editable table with actual matched held-out metrics. Add same-case forecast and error maps with common units and color scales. Report precision/recall, rainy/dry and episode-level results alongside the main table. Final discussion must assess overlay versus direct fusion and uncertainty, not only satellite-only improvement. This slide intentionally stays provisional until training and evaluation are complete.
+Reserved for a measured performance table and a real same-case forecast comparison. Include the causal reference, numerical only, satellite only, direct fusion and learned overlay. All entries must come from matched held-out evaluation in physical units. No scores, plots, predicted maps or winning method are supplied now. Both editable areas remain visible so the team can fill them.
 
 Sources:
 
-- paper/main.tex, Section 8 and Table 3
+- paper/main.tex, Section 8
+
+## 14. Analysis
+
+Suggested speaker: Group; 45 seconds when complete.
+
+Reserved for interpretation after evaluation: which method performs better, whether overlay improves over direct fusion, +1h versus +3h behavior, rain-event performance, failures and tradeoffs. Do not preselect a winner. Separate interpretation from the Results table and account for overlapping hours and episode-group uncertainty.
 
 Sources:
-paper/main.tex, Section 8
 
-## 12. Limitations
+- paper/main.tex, Sections 8–9
 
-Tentative speaker: Veda; confirm with the group. Suggested time: 65 seconds.
+## 15. Limitations
 
-The map averages actual Boolean numerical masks across retained samples, history times and five features at each node. It is not an invented station-support footprint. Numerical validity remains 79.06%. The episode rule requires 24 consecutive fully valid dry hours and can bridge gaps. IDs are retrospective evaluation labels, not model features. ASOS ten-minute latency is assumed, irradiance is absent, and MRMS/GOES have measurement and resampling limits.
+Suggested speaker: Veda; 55 seconds when complete.
 
-Preserved source explanations (reference only):
-Limitations and discussion
-
-Tentative speaker: Veda. Suggested time: 55 seconds.
-
-The 2,123 examples overlap in time and are not independent trials. Episode labels use any positive target pixel and require 24 consecutive fully valid dry hours to end an episode; missing intervals can bridge groups. The 39 dry calendar labels are not 39 independent events. Two-station IDW cannot reconstruct a full atmosphere. Irradiance is absent. A single infrared channel is indirect evidence of surface rainfall. Sensor quality and integrity checks do not establish forecast skill. The overlay could help task-oriented compression or discard useful information; both remain hypotheses.
+The existing image averages numerical-mask validity over samples, history and features; it is observed coverage metadata, not a forecast or invented support map. Two stations are sparse; missingness and quality filtering may affect the weather represented. The study covers one region and three months. Thirteen reproducible episode groups do not prove independence; groups end after 24 fully valid dry hours and can bridge missing gaps. ASOS ten-minute latency is an assumption; irradiance is absent and MRMS has measurement and latency limitations. Add model-specific limitations only after evaluation.
 
 Sources:
 
 - https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
 - paper/main.tex, Section 9
 
+## 16. Why This Comparison Matters
+
+Suggested speaker: Veda; 50 seconds when complete.
+
+We investigate whether local surface observations help Fourier-based models use satellite imagery for regional short-term rainfall forecasting. Data acquisition and alignment are finished, so the variants can be compared on the same historical examples. The research value is learning whether an intermediate rainfall forecast adds useful structure beyond directly combining the inputs. This contributes to how observation-based forecasting methods are designed and evaluated; it is not a claim of improved accuracy. Fill the small takeaway area only after the measured comparison supports a conclusion.
+
 Sources:
-presentation/make_visuals.py
-https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
 
-## 13. Conclusion
+- paper/main.tex, Sections 1, 9–10
 
-Tentative speaker: Veda; confirm with the group. Suggested time: 65 seconds.
+## 17. References (1/2)
 
-State the completed data work and the research question, not a performance winner. Update Results, abstract, discussion and conclusion after the actual evaluation. Speaking assignments remain tentative.
+Suggested speaker: Group; 0 seconds when complete.
 
-Preserved source explanations (reference only):
-Conclusion and references
-
-Tentative speaker: Veda. Suggested time: 40 seconds.
-
-Return to the central question: does a leakage-safe learned numerical rainfall overlay improve over direct access to the same features? The data contribution can be stated now; the performance answer cannot. Confirm speaking roles before rehearsing. The draft has 14 minutes of planned narration plus about one minute for transitions. Update the abstract, results, discussion, conclusion and slides 12–14 after actual evaluation; do not rewrite already supported source methodology unless implementation changes.
+Reference appendix: FNO, AFNO, FourCastNet and GOES/FNO retrieval. Full titles are retained from the corrected source and full author lists are in the paper.
 
 Sources:
 
@@ -369,58 +193,31 @@ Sources:
 - https://openreview.net/forum?id=EXHG-A3jlM
 - https://arxiv.org/abs/2202.11214
 - https://doi.org/10.1029/2024JH000531
+
+## 18. References (2/2)
+
+Suggested speaker: Group; 0 seconds when complete.
+
+Reference appendix: SEVIR, MetNet-3, NowcastNet and Latent-EnSF. SEVIR VIL is not our hourly rainfall target; these sources motivate related observation-based work, not scores for our experiments.
+
+Sources:
+
 - https://proceedings.neurips.cc/paper_files/paper/2020/hash/fa78a16157fed00d7a80515818432169-Abstract.html
 - https://arxiv.org/abs/2306.06079
 - https://doi.org/10.1038/s41586-023-06184-4
 - https://proceedings.iclr.cc/paper_files/paper/2025/hash/ecc276bd799a37e9b66508ed8f609d3d-Abstract-Conference.html
 
-Sources:
-paper/completion_checklist.md
+## 19. Sources and Design
 
-## 14. References (1/2) (working slide / appendix)
+Suggested speaker: Group; 0 seconds when complete.
 
-Tentative speaker: Group; confirm with the group. Suggested time: 0 seconds.
-
-Reference appendix, outside timed narration. Full author lists are in the paper bibliography.
-
-Preserved source explanations (reference only):
-
+Weather maps and masks come from the verified project data; Census boundaries and data providers are attributed. Conceptual diagrams are original. This revision imports the user-supplied corrected PowerPoint, preserving its images, layouts and style. Slidesgo is only the earlier design reference and is not scientific evidence or an imported third-party template.
 
 Sources:
-https://arxiv.org/abs/2010.08895
-https://openreview.net/forum?id=EXHG-A3jlM
-https://arxiv.org/abs/2202.11214
-https://doi.org/10.1029/2024JH000531
 
-## 15. References (2/2) (working slide / appendix)
-
-Tentative speaker: Group; confirm with the group. Suggested time: 0 seconds.
-
-Reference appendix, outside timed narration. Full author lists are in the paper bibliography.
-
-Preserved source explanations (reference only):
-
-
-Sources:
-https://proceedings.neurips.cc/paper_files/paper/2020/hash/fa78a16157fed00d7a80515818432169-Abstract.html
-https://arxiv.org/abs/2306.06079
-https://doi.org/10.1038/s41586-023-06184-4
-https://proceedings.iclr.cc/paper_files/paper/2025/hash/ecc276bd799a37e9b66508ed8f609d3d-Abstract-Conference.html
-
-## 16. Sources and Design (working slide / appendix)
-
-Tentative speaker: Group; confirm with the group. Suggested time: 0 seconds.
-
-The public Slidesgo page and indexed preview descriptions identify a light-blue/dark-blue scientific theme with geometric accents. Editable download and preview-image requests returned HTTP 403; browser access was unavailable. Exact template layouts could not be visually inspected or imported. This deck uses an original restrained academic layout based on the accessible broad direction, not template assets. No promotional preview is a background. The free-template credits requirement is noted on the public page; no actual template is used here, but its design reference is credited. All weather images are observations, never generated or predicted weather.
-
-Preserved source explanations (reference only):
-
-
-Sources:
-https://slidesgo.com/theme/scientific-research-thesis-defense
-https://registry.opendata.aws/noaa-goes/
-https://mesonet.agron.iastate.edu/request/download.phtml
-https://mtarchive.geol.iastate.edu/2026/
-https://www.nssl.noaa.gov/projects/mrms/operational/tables.php
-https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2025.html
-https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/tree/4d9ec4f
+- https://registry.opendata.aws/noaa-goes/
+- https://mesonet.agron.iastate.edu/request/download.phtml
+- https://www.nssl.noaa.gov/projects/mrms/operational/tables.php
+- https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.2025.html
+- https://mtarchive.geol.iastate.edu/2026/
+- https://slidesgo.com/theme/scientific-research-thesis-defense
