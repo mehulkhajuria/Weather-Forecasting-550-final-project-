@@ -116,9 +116,13 @@ def append_numerical_predictions_to_goes(model : FNO, lbound: int, rbound:int) -
 
     # discard numerical model's mask field when using its output
     numerical_predictions = torch.cat([model(sample.unsqueeze(0)) for sample in model_input]).detach()
-    n, c, x, y = numerical_predictions.shape
-    numerical_prediction_mask = torch.tensor([x % 2 == 0 for x in range(0, c)])
-    numerical_predictions = numerical_predictions[:, numerical_prediction_mask,  :, :]
+    
+    # assume all numerical predictions are valid...
+    numerical_predictions[:, 1::2] = 1.0
+    
+    # n, c, x, y = numerical_predictions.shape
+    # numerical_prediction_mask = torch.tensor([x % 2 == 0 for x in range(0, c)])
+    # numerical_predictions = numerical_predictions[:, numerical_prediction_mask,  :, :]
 
     #we expect numerical_predictions to be (n_samples)->(forecast (2) * validity (2))->(grid_x)->(grid_y)
     merged_tensor = torch.cat((goes_with_validity, numerical_predictions), dim=1)
