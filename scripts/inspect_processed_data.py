@@ -7,9 +7,13 @@ from torch import Tensor
 from neuralop.data.transforms.normalizers import UnitGaussianNormalizer
 from torch.utils.data.dataset import Dataset
 import sys
+import os
 from neuralop import FNO
 
-# with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+# Path to the dataset; override with the WEATHER550_NPZ environment variable.
+DATA_PATH = os.environ.get("WEATHER550_NPZ", "data/processed/supervised.npz")
+
+# with np.load(DATA_PATH, allow_pickle=False) as data:
 #     X_goes = data['X_goes']
 #     X_numerical = data['X_numerical']
 #     Y_rain_mm = data['Y_rain_mm']
@@ -19,7 +23,7 @@ from neuralop import FNO
 #     times = data['issuance_times_utc']
 
 def get_numerical_data_ndarray(lbound: int, rbound: int):
-    with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+    with np.load(DATA_PATH, allow_pickle=False) as data:
         X_numerical = data['X_numerical']
 
     n, f, w, x, y = np.shape(X_numerical)   #(nSamples)->(historical_interval)->(weather_attrs)->(xcoord)->(ycoord)
@@ -31,14 +35,14 @@ def get_numerical_data_ndarray(lbound: int, rbound: int):
     return X_numerical[lbound:rbound]
 
 def get_rain_data_ndarray(lbound: int, rbound: int):
-    with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+    with np.load(DATA_PATH, allow_pickle=False) as data:
         Y_rain_mm = data['Y_rain_mm']   #comes in a (nsamples)->(future_forecast)->(xcoord)->(ycoord)
 
     #we can return it as is
     return Y_rain_mm[lbound:rbound]
 
 def get_numerical_data_and_validity_ndarray(lbound: int, rbound: int):
-    with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+    with np.load(DATA_PATH, allow_pickle=False) as data:
         numerical_valid = data['X_num_mask']
 
     n, f, w, x, y = np.shape(numerical_valid)
@@ -62,7 +66,7 @@ def get_numerical_data_and_validity_ndarray(lbound: int, rbound: int):
 def get_rain_data_and_validity_ndarray(lbound: int, rbound:int):
     Y_rain_mm =  get_rain_data_ndarray(lbound, rbound)
 
-    with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+    with np.load(DATA_PATH, allow_pickle=False) as data:
         rain_valid = data['Y_rain_mask']
 
     #validity is its own axis, see above reason
@@ -77,7 +81,7 @@ def get_rain_data_and_validity_ndarray(lbound: int, rbound:int):
     return rain_validity_wrapper
 
 def get_goes_data_ndarray(lbound: int, rbound:int):
-    with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+    with np.load(DATA_PATH, allow_pickle=False) as data:
         X_goes = data['X_goes']
 
     n, f, w, x, y = np.shape(X_goes) #(n_samples)->(historical_interval)
@@ -90,7 +94,7 @@ def get_goes_data_ndarray(lbound: int, rbound:int):
 def get_goes_data_and_validity_ndarray(lbound: int, rbound: int):
     X_goes = get_goes_data_ndarray(lbound, rbound)
 
-    with np.load('data/processed/supervised.npz', allow_pickle=False) as data:
+    with np.load(DATA_PATH, allow_pickle=False) as data:
         goes_valid = data['X_goes_mask']
 
     n, f, w, x, y = np.shape(goes_valid) #(n_samples)->(historical_interval)

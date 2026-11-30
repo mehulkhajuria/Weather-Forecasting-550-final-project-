@@ -82,3 +82,15 @@ The numerical model must be trained first before using the overlay model!
     <li>Current optimizer is AdamW; Scheduler is CosineAnnealingLR (i don't really know what those are)</li>
     <li>We are basically running the default settings on FNO</li>
 </ul>
+
+<h1>Preparing inputs (scripts/prepare_inputs.py)</h1>
+
+Builds model-ready inputs from `supervised.npz` without training anything:
+
+```
+python ./scripts/prepare_inputs.py --out data/processed/model_inputs.npz [--time] [--doy] [--obs-age] [--max-obs-age MIN] [--stats-range L R] [--log-rain]
+```
+
+The output file holds `X_numerical_model` (N, 30, 32, 32), `X_goes_model` (N, 6, 32, 32) and `Y_rain_model` (N, 4, 32, 32) in the same value/validity layout as `inspect_processed_data.py`, plus a name for every channel. `--time` adds hour-of-day sin/cos channels in NJ local time (+4 per input); `--obs-age` adds the age of the newest station reading (+6 numerical channels). `--stats-range L R` saves per-channel mean/std fitted on training samples [L, R) over valid cells only (`numerical_mean`, `numerical_std`, `goes_mean`, `goes_std`, `rain_mean`, `rain_std`); the data itself is left unnormalized. Validity and time channels have mean 0 and std 1.
+
+Check how old the station readings are with `python ./scripts/check_alignment.py --plot ages.png`.
