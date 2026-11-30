@@ -134,6 +134,13 @@ def append_numerical_predictions_to_goes(model : FNO, lbound: int, rbound:int) -
     #thus the merged tensor is (n_samples)->(temperature (3) * validity(2) + numerical predict (2) * validity(2))->x->y
     return merged_tensor
 
+def get_merged_numerical_and_goes_ndarray(lbound: int, rbound: int) -> Tensor:
+    numerical_array = torch.from_numpy(get_numerical_data_and_validity_ndarray(lbound, rbound))
+    goes_array = torch.from_numpy(get_goes_data_and_validity_ndarray(lbound, rbound))
+    merged = torch.cat((numerical_array, goes_array), dim=1)
+    return merged
+
+
 def provide_normalizer(dataset : Dataset, key : str, channels : int):
     #there is a quirk with the UnitGaussianNormalizer library
     #that prevents exclusion of certain channels in normalization
