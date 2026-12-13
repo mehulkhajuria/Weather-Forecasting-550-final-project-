@@ -95,6 +95,10 @@ Use Python 3.11 or newer. We used Python 3.13 for the Windows checks. Create a l
 
 ```powershell
 py -3.13 -m venv .venv
+```
+Activate it if necessary:
+```powershell
+.\.venv\Scripts\activate1.psh
 .\.venv\Scripts\python.exe -m pip install -e ".[all]"
 .\.venv\Scripts\python.exe -m pip install -r requirements-numerical.txt
 .\.venv\Scripts\python.exe -m pip check
