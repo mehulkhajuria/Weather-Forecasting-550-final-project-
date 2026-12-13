@@ -114,7 +114,8 @@ def fit_model(plan,root,folder,kind,train_ids,val_ids,device,extra_metadata):
     scheduler=torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,T_max=config['epochs'],eta_min=config['lr']*.01)
     loader=DataLoader(TensorDataset(tx,ty),batch_size=config['batch_size'],shuffle=True,
                       generator=torch.Generator().manual_seed(config['seed']))
-    metadata={'manifest_id':plan['manifest_id'],'kind':kind,'dataset':json.loads((root/'prepare/source.json').read_text()),
+    metadata={'manifest_id':plan['manifest_id'],'kind':kind,'run_kind':plan['design'].get('run_kind','comparison'),
+        'dataset':json.loads((root/'prepare/source.json').read_text()),
         'train_indices':train_ids,'validation_indices':val_ids,'model_configuration':model_config,
         'configuration':config,'provisional':True,'horizons_hours':[1,3],'target_units':'mm',
         'mask_outputs':'unsupervised, excluded from physical predictions and scoring',
@@ -236,6 +237,8 @@ def main(default_stage=None):
         choices=['prepare','fold','satellite','direct','overlay','summary'])
     parser.add_argument('--index',type=int,default=0);parser.add_argument('--device',default='cuda')
     parser.add_argument('--data',default='data/processed/supervised.npz')
+    parser.add_argument('--reference-dir',help='Runtime numerical-reference directory; frozen provenance is unchanged')
+    parser.add_argument('--reference-kind',choices=['historical','new'],default='historical')
     args=parser.parse_args();torch.set_num_threads(4);configure_precision()
     if default_stage and args.stage!=default_stage: parser.error('Entry point contract cannot be overridden')
     plan=json.loads(Path(args.manifest).read_text())
@@ -250,7 +253,7 @@ def main(default_stage=None):
         elif args.stage=='fold': run_fold(plan,root,args.index,args.device)
         elif args.stage=='summary':
             from comparison_results import summarize
-            summarize(plan,root,args.device)
+            summarize(plan,root,args.device,args.reference_dir,args.reference_kind)
         else: run_model(plan,root,args.stage,args.device)
     except Exception as error:
         write_json(folder/'status.json',{'status':'failed','reason':str(error),'traceback':traceback.format_exc()})

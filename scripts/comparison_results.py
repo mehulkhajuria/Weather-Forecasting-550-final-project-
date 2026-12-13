@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from numerical_runtime import NumericalPredictor,interleave,physical_metrics
 from numerical_splits import validate_split
-from comparison_experiments import completed,write_json,receipt,read_inputs,predict
+from comparison_experiments import completed,write_json,receipt,read_inputs,predict,file_sha
 
 
 def scores(y,rain,groups):
@@ -23,7 +23,24 @@ def scores(y,rain,groups):
     return result
 
 
-def summarize(plan,root,device):
+def reference_directory(plan,override=None,kind='historical'):
+    if kind not in ['historical','new']:
+        raise ValueError('Reference kind must be historical or new')
+    folder=Path(override or plan['design']['reference']['remote_directory']).expanduser().resolve()
+    required=['model.pt','model.report.json','model.epochs.jsonl','test-predictions.npz']
+    missing=[name for name in required if not (folder/name).is_file()]
+    if missing:
+        raise FileNotFoundError(f'Numerical reference unavailable at {folder}: {missing}. Supply --reference-dir; a new reference must be requested explicitly.')
+    if kind=='historical' and file_sha(folder/'model.pt')!=plan['design']['reference']['checkpoint_sha256']:
+        raise ValueError('Historical numerical checkpoint checksum differs from the frozen manifest')
+    metadata=NumericalPredictor.load(folder/'model.pt').metadata
+    if metadata['dataset']['sha256']!=plan['design']['dataset_sha256'] or metadata.get('split')!=plan['design']['outer_split']:
+        raise ValueError('Numerical reference dataset or split differs from the frozen comparison')
+    return folder
+
+
+def summarize(plan,root,device,reference_dir=None,reference_kind='historical'):
+    ref=reference_directory(plan,reference_dir,reference_kind)
     folder=root/'summary';folder.mkdir(parents=True,exist_ok=True)
     for stage in ['prepare']+[f'fold-{i}' for i in range(4)]+['satellite','direct','overlay']:
         if not completed(root/stage,plan): raise ValueError(f'Prerequisite not completed: {stage}')
@@ -52,10 +69,11 @@ def summarize(plan,root,device):
         'matched_second_stage_train':plan['design']['second_stage_train'],
         'label_availability_limitation':plan['design']['label_availability']})
     forecasts={};results={};configs={};groups=[info['episodes'][i] for i in ids]
-    ref=Path(plan['design']['reference']['remote_directory'])
     with np.load(ref/'test-predictions.npz',allow_pickle=False) as data:
         if data['indices'].tolist()!=ids: raise ValueError('Numerical reference test cohort differs')
         np.testing.assert_array_equal(data['targets_mm'],y[:,0::2].numpy())
+        np.testing.assert_array_equal(data['target_valid'],y[:,1::2].numpy()>.5)
+        np.testing.assert_array_equal(data['issuance_times_utc'],np.asarray(info['times'])[ids])
         forecasts['numerical']=data['predictions_mm']
     results['numerical']=scores(y,forecasts['numerical'],groups)
     results['numerical']['costs']={'inference_seconds':None,'note':'Reused completed predictions; original inference timing not recorded.'}
@@ -101,7 +119,8 @@ def summarize(plan,root,device):
                           ('climatology',climatology.unsqueeze(0).expand(len(ids),-1,-1,-1).numpy())]:
         results[name]=scores(y,forecast,groups)
     summary={'manifest_id':plan['manifest_id'],'status':'completed_verified','provisional':True,
-        'test_previously_seen':True,'prior_numerical_job':'64567986','test_samples':len(ids),
+        'test_previously_seen':True,'prior_numerical_job':'64567986' if reference_kind=='historical' else None,
+        'reference_kind':reference_kind,'reference_directory':str(ref),'test_samples':len(ids),
         'train_samples_matched':len(plan['design']['second_stage_train']),'validation_samples':len(outer['validation']),
         'models':results,'configurations':configs,'persistence':plan['design']['persistence'],
         'limitations':['Original five-feature source dataset; Veda final schema unverified.',

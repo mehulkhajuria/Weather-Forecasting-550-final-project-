@@ -37,3 +37,4 @@ slurm-*.out
 credentials*.json
 dist/
 build/
+artifacts/CS550_Group14_Code.zip

@@ -179,13 +179,21 @@ def decode_mrms_grib(gz_file: Path, out_npz: Path, *, valid_end_utc: str,
 
 
 def fetch_mrms(moment: datetime, raw_dir: Path, processed_dir: Path, *,
-              bbox=(39.2,-75.3,41.2,-73.0),height=64,width=64) -> dict:
+              bbox=(39.2,-75.3,41.2,-73.0),height=64,width=64,session=None) -> dict:
     name=f'MRMS_QPE01H_{moment:%Y%m%dT%H%M%SZ}'
     raw=Path(raw_dir)/(name+'.grib2.gz')
     processed=Path(processed_dir)/(name+'.npz')
-    record=download_mrms(moment,raw)
+    record=download_mrms(moment,raw,session=session)
     if processed.exists():
-        return {'processed':str(processed),'cached':True,'source_url':record['url']}
+        import zipfile
+        from .dataset import load_grid
+        try:
+            item=load_grid(processed,'precip_mm','valid_end_utc')
+            lat,lon=grid_coordinates(bbox,height,width)
+            if (item['time']==moment and item['values'].shape==(height,width) and
+                np.allclose(item['lat'],lat,rtol=0,atol=1e-4) and np.allclose(item['lon'],lon,rtol=0,atol=1e-4)):
+                return {'processed':str(processed),'cached':True,'source_url':record['url']}
+        except (ValueError,OSError,KeyError,EOFError,zipfile.BadZipFile):pass
     data=decode_mrms_grib(raw,processed,valid_end_utc=iso_utc(moment),
           bbox=bbox,height=height,width=width,source_url=record['url'])
     return data

@@ -6,7 +6,7 @@
 set -euo pipefail
 : "${CS550_COMPARISON_ROOT:?}"
 : "${CS550_CODE_DIR:?}"
-PYTHON=/scratch/mk2147/cs550-numerical-fix/.venv-gpu/bin/python
+PYTHON="${CS550_PYTHON:-/scratch/mk2147/cs550-numerical-fix/.venv-gpu/bin/python}"
 export OMP_NUM_THREADS=4 PYTHONUNBUFFERED=1
 MODE="${1:?prepare,fold,models,summary}"
 ARGS=(--manifest "$CS550_COMPARISON_ROOT/comparison_manifest.json" --root "$CS550_COMPARISON_ROOT")

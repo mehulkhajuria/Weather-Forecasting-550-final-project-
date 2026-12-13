@@ -1,0 +1,238 @@
+{
+  "base_branch": "forecasting-comparisons",
+  "base_commit": "ef59e885963ef643841ee643431ac98201bbc40d",
+  "cleanup_branch": "submission-code-cleanup",
+  "frozen_manifest_sha256": "6bc4461005e2666dd1d81772c5a7e931c4228c907e7ab4f3595292cc18d327fc",
+  "frozen_manifest_unchanged": true,
+  "frozen_path": {
+    "files": [
+      "scripts/comparison_plan.py",
+      "scripts/comparison_experiments.py",
+      "scripts/comparison_results.py",
+      "scripts/numerical_runtime.py",
+      "scripts/numerical_splits.py",
+      "scripts/submit_comparisons.py",
+      "scripts/amarel_comparisons.sbatch",
+      "scripts/test_inference.py",
+      "scripts/train_numerical_fnn_with_validity.py",
+      "scripts/train_goes_fnn_with_validity.py",
+      "scripts/train_direct_fusion.py",
+      "scripts/train_goes_overlaid_numerical.py"
+    ],
+    "execution_source_commit": "bfe265f",
+    "recorded_worker_sha256": {
+      "comparison_experiments.py": "25cf89fc793e1a77269dbf033fc6ac86edfc6aa6d9b661e8d8dff8da3ec64283",
+      "numerical_runtime.py": "9bddb96955a70bd9aff9e571c8be6598904b4124b09bcc7c68e35d98314f5471"
+    },
+    "historical_root": "/scratch/mk2147/cs550-numerical-fix/experiments/comparison-v1",
+    "numerical_reference_job": "64567986",
+    "comparison_jobs": [
+      "64569488",
+      "64569489",
+      "64569490",
+      "64569491"
+    ],
+    "local_evidence": "Previously retrieved completion receipts and source hashes checked read-only; no scores refreshed.",
+    "recorded_completion": "completed_verified",
+    "remote_check": {
+      "status": "unavailable",
+      "error": "ssh: Could not resolve hostname amarel-new.hpc.rutgers.edu: No such host is known.",
+      "date": "2026-12-12",
+      "retraining": false
+    }
+  },
+  "veda": {
+    "commit": "e85d1b9b3eb4c5b3d3999eab596857b7824da8ba",
+    "author": "VedaY",
+    "files": [
+      "scripts/feature_processing.py",
+      "scripts/prepare_inputs.py",
+      "scripts/check_alignment.py",
+      "tests/test_feature_processing.py"
+    ],
+    "shared_helper": "DATA_PATH environment override retained; shared normalization/loss unchanged.",
+    "documentation": "Original preparation section retained in HOW_TO_TRAIN.md; original team notes also preserved in team_models/HOW_TO_TRAIN.md.",
+    "integration": "Cherry-picked with original author; documentation conflict retains both workflows."
+  },
+  "angelo": {
+    "commits": [
+      "9894d5e",
+      "4810f2b",
+      "61615c1",
+      "39a15eb234d107871f8691bca75248bfbefa7946"
+    ],
+    "author": "Angelo Tolentino",
+    "original_sources": {
+      "team_models/HOW_TO_TRAIN.md": {
+        "source": "39a15eb:HOW_TO_TRAIN.md",
+        "sha256": "83bdf15f144ff1af187883015a15151c02de09997d97525c3a256dcf10b9a86d"
+      },
+      "team_models/inspect_processed_data.py": {
+        "source": "39a15eb:scripts/inspect_processed_data.py",
+        "sha256": "6ba8ca89fd6a25401fb3afaed4fd5ea3061a1fa792318bcfe0e903ddb500c4eb"
+      },
+      "team_models/train_goes_fnn_with_validity.py": {
+        "source": "39a15eb:scripts/train_goes_fnn_with_validity.py",
+        "sha256": "58fae18904bbdc57c0484cfcc53d4254a4b876b0cf940433d0e7eca0e70fa004"
+      },
+      "team_models/train_goes_overlaid_numerical.py": {
+        "source": "39a15eb:scripts/train_goes_overlaid_numerical.py",
+        "sha256": "7544039d5ad95707bf411d53f308b5c80abcaf2314ba451d6a7f699838ddb88c"
+      },
+      "team_models/train_goes_with_raw_numerical.py": {
+        "source": "39a15eb:scripts/train_goes_with_raw_numerical.py",
+        "sha256": "bc6c60dbe901207341b356c28903ebc7c12dee8d9647dc33164b3578af1c6152"
+      },
+      "team_models/train_numerical_fnn_with_validity.py": {
+        "source": "39a15eb:scripts/train_numerical_fnn_with_validity.py",
+        "sha256": "7fe14bf4c8039011461dbb8bba67a6a15c4496df217f27e2ab014335fcc49692"
+      },
+      "team_models/weather_dataset.py": {
+        "source": "39a15eb:scripts/weather_dataset.py",
+        "sha256": "c7963e03b260d9a69a26868c9245c6bed87e10dd7ff862f2ad07e0a1a5bba135"
+      }
+    },
+    "later_direct_entry": "scripts/train_goes_with_raw_numerical.py",
+    "integration": "39a15eb cherry-picked with original author; original trainers copied byte-for-byte from that source snapshot, not relabeled as legacy.",
+    "known_distinctions": [
+      "Original GOES development trainer loads numerical inputs; frozen satellite wrapper uses six GOES channels.",
+      "Original direct trainer orders numerical before GOES; frozen direct path orders GOES before numerical.",
+      "Original Trainer/DefaultDataProcessor and weight-only assumptions differ from the fixed comparison runtime."
+    ]
+  },
+  "data_pipeline": {
+    "source_branch": "main",
+    "source_commit": "4d9ec4f9145159248081195efa4a5c21bd02d0ad",
+    "files": [
+      "scripts/build_delivery.py",
+      "scripts/collection_periods.json",
+      "scripts/load_dataset.py",
+      "scripts/regenerate_real_subset.ps1",
+      "scripts/verify_real_alignment.py",
+      "src/weather550/collect.py",
+      "src/weather550/dataset.py",
+      "src/weather550/goes.py",
+      "src/weather550/mrms.py",
+      "tests/test_delivery.py",
+      "tests/test_study.py",
+      "tests/test_live_safeguards.py"
+    ],
+    "other_source_modules": "Remaining src/weather550 modules already match main.",
+    "preserved": [
+      "GOES/ASOS/MRMS acquisition",
+      "projection and quality flags",
+      "causal alignment",
+      "continuous study assembly",
+      "dataset loading",
+      "raw alignment checks",
+      "pilot and full-study verification records"
+    ]
+  },
+  "compatibility_edits": {
+    "scripts/comparison_results.py": "Explicit reference directory/kind, identity checks, target-mask/time checks; historical default path preserved.",
+    "scripts/comparison_experiments.py": "Forward reference override and record smoke identity in checkpoint metadata; model/loss/optimizer unchanged.",
+    "scripts/amarel_comparisons.sbatch": "CS550_PYTHON overrides historical executable fallback.",
+    "scripts/run_comparison_local.py": "Thin orchestrator; separate output/resume guards and one-epoch smoke subsets.",
+    "HOW_TO_TRAIN.md": "Retain both numerical/comparison notes and Veda preparation notes; point to submission README."
+  },
+  "teammate_implementation_edits": {
+    "feature_processing.py": "None",
+    "prepare_inputs.py": "None",
+    "check_alignment.py": "None",
+    "tests/test_feature_processing.py": "None",
+    "original_team_trainers": "None; source bytes preserved",
+    "inspect_processed_data.py": "Only the original e85d1b9 and 39a15eb changes carried; shared loss/normalizer unchanged."
+  },
+  "package_omissions": {
+    "data_and_model_artifacts": "External inputs/outputs; never source requirements for import tests.",
+    "large_historical_verification": "REAL_DATA_VERIFICATION and RAW_ALIGNMENT_VERIFICATION reports remain in repository/main; acquisition/verification can regenerate them.",
+    "historical_result_exports": "Not needed to run code; preserved on existing branches and external run locations.",
+    "paper_and_presentation": "Excluded and untouched.",
+    "legitimate_team_code": "Included; no team implementation is omitted for appearance."
+  },
+  "verification": {
+    "date": "2026-12-12",
+    "python": "3.13",
+    "device": "cpu",
+    "pytest": {
+      "passed": 92,
+      "expected_failures": 2,
+      "warnings_as_errors": true
+    },
+    "cli_help": {
+      "checked": 21,
+      "failed": 0
+    },
+    "pip_check": "passed",
+    "compile_checks": "passed",
+    "dataset_sha256": "f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842",
+    "real_dataset_loader": "passed: original 2123-sample contract",
+    "historical_reference_identity": "Original checkpoint checksum, dataset identity and split checked read-only.",
+    "smoke": {
+      "status": "passed",
+      "executed_from_extracted_code_package": true,
+      "epochs_per_fit": 1,
+      "fits": 8,
+      "models": {
+        "numerical": {
+          "input_channels": 30,
+          "physical_shape": [
+            2,
+            2,
+            32,
+            32
+          ],
+          "optimizer_update": true,
+          "checkpoint_reload": true,
+          "evaluation_invoked": true
+        },
+        "satellite": {
+          "input_channels": 6,
+          "physical_shape": [
+            2,
+            2,
+            32,
+            32
+          ],
+          "optimizer_update": true,
+          "checkpoint_reload": true,
+          "evaluation_invoked": true
+        },
+        "direct": {
+          "input_channels": 36,
+          "physical_shape": [
+            2,
+            2,
+            32,
+            32
+          ],
+          "optimizer_update": true,
+          "checkpoint_reload": true,
+          "evaluation_invoked": true
+        },
+        "overlay": {
+          "input_channels": 10,
+          "physical_shape": [
+            2,
+            2,
+            32,
+            32
+          ],
+          "optimizer_update": true,
+          "checkpoint_reload": true,
+          "evaluation_invoked": true
+        }
+      },
+      "causal_folds": 4,
+      "resume_preserved_all_checkpoint_mtimes": true,
+      "evaluation": "Existing scores function invoked only for smoke predictions; no historical metrics refreshed."
+    },
+    "frozen_manifest_unchanged": true,
+    "full_retraining": "not run",
+    "live_acquisition": "not run; offline source/geometry/causality tests and CLI checks used",
+    "live_amarel": "DNS resolution unavailable; previous local completion receipts retained",
+    "gpu_execution": "not run; CUDA/SLURM paths retained as optional execution routes",
+    "paper_and_presentation": "not modified",
+    "push": "not performed"
+  }
+}
