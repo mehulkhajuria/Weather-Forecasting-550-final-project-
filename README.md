@@ -1,3 +1,11 @@
+# Weather Forecasting with FNNs - Regional Rainfall
+
+[![Python: 3.13](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)](#setup)
+[![Model: 2D FNO](https://img.shields.io/badge/Model-2D_FNO-74639a?style=flat-square)](#models)
+[![Dataset: 2,123 samples](https://img.shields.io/badge/Dataset-2%2C123_samples-168b99?style=flat-square)](#data)
+[![Forecast: +1h / +3h](https://img.shields.io/badge/Forecast-%2B1h_%2F_%2B3h-6854a3?style=flat-square)](#models)
+[![Study: Aug–Oct 2026](https://img.shields.io/badge/Study-Aug%E2%80%93Oct_2026-345c86?style=flat-square)](#data)
+
 <p align="center">
   <img src="docs/readme/banner.png" alt="Weather Forecasting with FNNs" width="100%">
 </p>
@@ -5,8 +13,6 @@
 This repo has the data and model code we used for our Rutgers CS550 Group 14 project. We combine GOES-19 imagery with station observations and compare four FNO input setups for +1h and +3h rainfall prediction on a 32x32 grid.
 
 The final dataset has 2,123 hourly samples from August through October 2026. The code here builds that dataset, trains the models, loads checkpoints and runs the comparison. The original team trainers are included too.
-
-[Models](#models) · [Data](#data) · [Setup](#setup) · [Quick model check](#quick-model-check) · [Tests](#tests)
 
 ---
 
