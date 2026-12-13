@@ -9,7 +9,9 @@ ROOT=Path(__file__).resolve().parents[1]
 FOLDERS=['src/weather550','scripts','team_models','tests','.github/workflows']
 FILES=['README.md','HOW_TO_TRAIN.md','pyproject.toml','requirements-numerical.txt',
     'requirements-lock-windows-py313.txt','.gitignore','.gitattributes',
-    'experiments/comparison_manifest.json','docs/CODE_PROVENANCE.json','docs/PILOT_DATA_VERIFICATION.json']
+    'experiments/comparison_manifest.json','docs/CODE_PROVENANCE.json','docs/PILOT_DATA_VERIFICATION.json',
+    'docs/readme/banner.png','docs/readme/example_sample.png','docs/readme/dataset_counts.png',
+    'docs/readme/model_flow.png','docs/readme/source_notes.json']
 
 
 def source_files(root):
@@ -17,7 +19,7 @@ def source_files(root):
     candidates=[root/name for name in FILES]
     for name in FOLDERS:
         candidates.extend((root/name).rglob('*'))
-    allowed={'.py','.ps1','.sh','.sbatch','.json','.md','.toml','.txt','.yml','.yaml'}
+    allowed={'.py','.ps1','.sh','.sbatch','.json','.md','.toml','.txt','.yml','.yaml','.png'}
     return sorted({p for p in candidates if p.is_file() and '__pycache__' not in p.parts
         and (p.suffix in allowed or p.name in ['.gitignore','.gitattributes'])})
 

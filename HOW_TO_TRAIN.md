@@ -1,6 +1,4 @@
-The committed comparison manifest is historical provenance. For cluster reconciliation, use a runtime copy with --manifest rather than updating that committed file.
-
-For the submission setup and local smoke/full runner, start with README.md. The detailed notes below retain the earlier numerical/comparison workflow; the original team Trainer notes are also preserved in team_models/HOW_TO_TRAIN.md.
+README.md has the final setup and local commands. This file keeps the longer training notes from development, including the Amarel comparison commands and Veda's input-preparation notes. The original team training notes are also in team_models/HOW_TO_TRAIN.md.
 
 # Numerical training on `numerical-fix`
 

@@ -1,43 +1,82 @@
+![CS550 Weather Forecasting](docs/readme/banner.png)
+
 # CS550 Weather Forecasting
 
-This repository contains Group 14's data and model code for Fourier-Based Weather Prediction by Combining Satellite Imagery and Numerical Observations. We collect GOES imagery, station observations and hourly rainfall, align them on one grid, and compare four FNO configurations using the same forecast times. The original team trainers and the later fixed comparison runtime are both included.
+This repo has the data and model code we used for our Rutgers CS550 Group 14 project. We combine GOES-19 imagery with station observations and compare four FNO input setups for +1h and +3h rainfall prediction on a 32x32 grid.
+
+The final dataset has 2,123 hourly samples from August through October 2026. The code here builds that dataset, trains the models, loads checkpoints and runs the comparison. The original team trainers are included too.
+
+---
 
 ## Models
 
-| Frozen comparison | Interleaved input channels | Entry point |
+| Model | Input channels, including masks | Main entry point |
 |---|---:|---|
 | Numerical only | 30 | `scripts/train_numerical_fnn_with_validity.py` |
 | GOES only | 6 | `scripts/train_goes_fnn_with_validity.py` |
-| GOES + direct numerical observations | 36 | `scripts/train_direct_fusion.py` |
-| GOES + predicted numerical rainfall overlay | 10 | `scripts/train_goes_overlaid_numerical.py` |
+| GOES + direct numerical | 36 | `scripts/train_direct_fusion.py` |
+| GOES + predicted rainfall | 10 | `scripts/train_goes_overlaid_numerical.py` |
 
-Each value channel has a validity channel. The models store four output channels, of which two are physical rainfall maps: one-hour accumulation ending at +1h and at +3h. The second map is not cumulative three-hour rainfall. Predicted mask channels are not used as ground-truth validity. These are NeuralOperator FNOs, not AFNOs.
+The overlay uses two rainfall maps predicted by earlier numerical models, not the observed future rainfall. We use four causal out-of-fold (OOF) numerical fits to build those inputs. The implementation is NeuralOperator FNO, not AFNO.
 
-The fixed comparison uses 2D FNOs with modes (12,12), width 32, seed 550, batch 8, AdamW at 0.003, weight decay 0.0001 and a 100-epoch cosine schedule. It uses four causal numerical fits for overlay generation. The three satellite variants share 779 post-warm-up training examples. The outer split contains 1,405 training, 192 validation and 493 test examples, with 33 boundary exclusions. Exact indices and settings are in `experiments/comparison_manifest.json`.
+## Training settings
+
+| Setting | Value |
+|---|---|
+| Model | 2D FNO |
+| Fourier modes | `(12, 12)` |
+| Hidden channels | `32` |
+| Positional embedding | grid |
+| Output | 4 interleaved channels / 2 rainfall maps |
+| Optimizer | AdamW |
+| Learning rate | `0.003` |
+| Weight decay | `0.0001` |
+| Batch size | `8` |
+| Epochs | `100` |
+| Scheduler | CosineAnnealingLR |
+| Scheduler T_max | `100` |
+| Minimum learning rate | `0.00003` |
+| Seed | `550` |
+| Checkpoint choice | lowest validation normalized MSE |
+| Normalization | fit using training rows only |
+
+The main comparison uses 1,405 training, 192 validation and 493 test examples, with 33 boundary exclusions. The three GOES-based models use the same 779-example training subset after the OOF warm-up/boundary exclusions. The original comparison settings and sample indices are in `experiments/comparison_manifest.json`. We left that file unchanged.
+
+![Weather data and model flow](docs/readme/model_flow.png)
+
+---
 
 ## Data
 
-The study interval is August 1, 2026 00:00 UTC through November 1, 2026 00:00 UTC, exclusive. Of 2,208 possible hourly issuances, 2,123 were retained: 923 rainy and 1,200 dry. The 85 exclusions are recorded in the original data verification reports on `main`.
+We attempted every hourly issuance from August 1, 2026 00:00 UTC through November 1, 2026 00:00 UTC, exclusive. That gives 2,208 attempted hours: 2,123 usable samples and 85 excluded hours. The usable samples include 923 rainy and 1,200 dry hours.
 
-| Array | Shape | Units |
+![Dataset counts](docs/readme/dataset_counts.png)
+
+| Array | Shape | Contents |
 |---|---|---|
-| `X_numerical` | `(2123,3,5,32,32)` | C, C, %, m/s, hPa |
-| `X_goes` | `(2123,3,1,32,32)` | Kelvin |
-| `Y_rain_mm` | `(2123,2,32,32)` | mm |
+| `X_numerical` | `(2123,3,5,32,32)` | temperature, dew point, humidity, wind speed, pressure |
+| `X_goes` | `(2123,3,1,32,32)` | Band 13 brightness temperature in K |
+| `Y_rain_mm` | `(2123,2,32,32)` | one-hour rainfall accumulations in mm |
 
-The numerical order is temperature, dew point, relative humidity, wind speed and pressure. Inputs use t-2h, t-1h and t. Corresponding masks, UTC timestamps, coordinates, episode labels and source metadata are stored with the arrays. Missing zero placeholders are not measured zeros.
+The numerical units are C, C, %, m/s and hPa, in that order. Inputs are at t-2h, t-1h and t. Targets end at t+1h and t+3h; the second target is not cumulative three-hour rain. Matching masks, UTC timestamps, coordinates and episode labels are included. A zero with a false mask is missing data, not a measurement.
 
-Place the dataset at `data/processed/supervised.npz`, or pass `--data` to the local runner. Its SHA-256 is:
+The grid covers 39.2-41.2 N and -75.3 to -73.0 longitude. Numerical grids come from TTN/EWR station observations, so they do not provide the coverage of a full atmospheric reanalysis. Station selection assumes a 10-minute reporting delay.
+
+![Example inputs and targets](docs/readme/example_sample.png)
+
+One sample from the final dataset: current GOES/numerical inputs and the two rainfall targets. The banner shows the three GOES history frames from the same sample.
+
+Put the dataset at `data/processed/supervised.npz`, or pass its location with `--data`. Its SHA-256 is:
 
 ```text
 f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842
 ```
 
-The sources are GOES-19 ABI-L2-CMIPC Band 13, IEM ASOS/METAR from TTN and EWR, and NOAA MRMS MultiSensor_QPE_01H_Pass2. The 32x32 grid covers 39.2-41.2 N and -75.3 to -73.0 longitude. Station features are interpolated observations from two stations, not a complete atmospheric reanalysis. ASOS selection assumes a 10-minute reporting delay. MRMS Pass2 is used for labels only.
+---
 
 ## Setup
 
-Use Python 3.11 or newer. Python 3.13 was used for Windows acquisition and local checks. Create an environment on each machine; do not copy a virtual environment from another computer.
+Use Python 3.11 or newer. We used Python 3.13 for the Windows checks. Create a local environment:
 
 ```powershell
 py -3.13 -m venv .venv
@@ -46,68 +85,91 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Install the appropriate PyTorch build for your CPU/CUDA environment before the numerical requirements if needed. The tested modeling interface uses torch 2.14.0 and neuraloperator 2.0.0; CUDA installation is hardware-specific. On Linux, use `python3 -m venv .venv` and `.venv/bin/python` for the same commands. The Windows acquisition lock file is separate from the modeling requirements.
+Install the PyTorch build that fits your CPU/CUDA setup first if needed. The model code uses torch 2.14.0 and neuraloperator 2.0.0; CUDA setup depends on the machine. On Linux, use `python3 -m venv .venv` and `.venv/bin/python` instead. The Windows acquisition lock file is separate from the modeling requirements.
 
-## Reproduce the data
+## Build the dataset
 
-The continuous collection and assembly code is retained from `main`. Requests are bounded by day, cached and resumable. A complete rebuild is large and writes into `data/raw`, `data/processed` and the data-verification reports. Use a fresh checkout or preserve existing artifacts first; a rebuild is not needed just to inspect the submission.
+The full dataset is not in Git because it is large. These scripts download GOES, ASOS and MRMS, cache the files, align the grids/times and build the tensors. A full rebuild is large and slow, so it is not needed just to inspect the code. Run it in a fresh checkout or back up existing data first.
 
 ```powershell
-# List a bounded source sample without downloading its weather arrays:
+# List a small source sample without downloading weather arrays:
 .\.venv\Scripts\weather550.exe fetch-sample --at 2026-10-20T18:00:00Z --list-only
 
-# Acquire and assemble the configured August-October study:
+# Download and build the August-October dataset:
 .\.venv\Scripts\python.exe scripts/build_delivery.py --periods scripts/collection_periods.json --fetch --workers 4
 .\.venv\Scripts\python.exe scripts/verify_real_alignment.py --dataset data/processed/supervised.npz --workers 4
 .\.venv\Scripts\python.exe scripts/load_dataset.py data/processed/supervised.npz
 ```
 
-The full Windows sequence is also in `scripts/regenerate_real_subset.ps1`; despite its original name, it defaults to the continuous study configuration. `--selected` explicitly selects the older short periods. Without `--fetch`, the delivery builder assembles cached sources. Missing source files and rejected hours are recorded rather than filled with fabricated observations. Raw alignment verification requires the original cached GOES and MRMS sources. The code ZIP omits the large historical verification reports; the scripts can create them again in `docs/`.
+Without `--fetch`, the builder uses cached sources. Missing files and rejected hours are recorded rather than filled in. Raw-alignment checks need the cached source files. `scripts/regenerate_real_subset.ps1` runs the full Windows sequence; despite its name, its default is now the continuous study period. `--selected` chooses the older short periods.
 
-## Check the models
+## Quick model check
 
-After placing the original dataset, run the bounded check:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/run_comparison_local.py --smoke --data data/processed/supervised.npz --output data/runs/submission-smoke --device cpu
-```
-
-Smoke mode validates the dataset, trains one epoch on small permitted subsets, checks numerical/GOES/direct/overlay inputs, generates four causal fold artifacts, saves and reloads checkpoints, and invokes evaluation on diagnostic predictions. It uses the existing training functions. Its logs and predictions are reproducibility checks, not project results. It does not regenerate historical performance tables. Use `--resume` to reuse an unchanged smoke run.
-
-## Run the full comparison
-
-Only run this when you intend to train a new comparison. It is not required for the submission smoke check.
+Run this after placing the dataset:
 
 ```powershell
-# Reuse the exact original numerical reference, if you have its local artifacts:
-.\.venv\Scripts\python.exe scripts/run_comparison_local.py --full --data data/processed/supervised.npz --output data/runs/new-comparison --reference-dir data/runs/numerical-fix/job-64567986 --device cpu
-
-# Or explicitly train a NEW numerical reference as part of a new run:
-.\.venv\Scripts\python.exe scripts/run_comparison_local.py --full --train-reference --data data/processed/supervised.npz --output data/runs/new-reference-comparison --device cpu
+.\.venv\Scripts\python.exe scripts/run_comparison_local.py --smoke `
+  --data data/processed/supervised.npz `
+  --output data/runs/submission-smoke --device cpu
 ```
 
-Use `--device cuda` only with a working CUDA environment. The runner prepares inputs, trains or reuses the numerical reference, generates causal numerical predictions, trains the three satellite configurations, and runs inference/comparison through the existing modules. A historical reference must contain `model.pt`, `model.report.json`, `model.epochs.jsonl` and `test-predictions.npz`. Its checksum, source dataset and split are checked. If it is missing, the runner stops instead of training a replacement automatically. A new reference is never labeled job 64567986.
+The smoke run is just a quick check that training, parameter updates, checkpoint loading and inference work. It runs one epoch on small subsets, connects the four causal folds to the overlay, and calls the evaluation code. It does not rerun the project results. Use `--resume` to reuse the same run.
 
-`--resume` requires the same run signature and code. A different configuration needs a new directory. Historical comparison/reference directories are protected. `--reference-dir` also works on the existing `comparison_experiments.py --stage summary` interface, without changing the provenance path in the frozen manifest.
+## Train the full comparison
 
-## Team preprocessing and model scripts
+If you already have the original numerical checkpoint and its companion files, pass their directory with `--reference-dir`:
 
-Veda's `scripts/feature_processing.py`, `scripts/prepare_inputs.py`, `scripts/check_alignment.py` and `tests/test_feature_processing.py` are preserved from commit e85d1b9. They support local-time/day-of-year encoding, observation ages, optional age filtering, training-range statistics, channel names and model-ready inputs. These optional features were not inputs to the frozen 30/6/36/10 comparison. Their output is separate from `supervised.npz`.
+```powershell
+.\.venv\Scripts\python.exe scripts/run_comparison_local.py --full `
+  --data data/processed/supervised.npz --output data/runs/new-comparison `
+  --reference-dir data/runs/numerical-fix/job-64567986 --device cpu
+```
+
+That directory needs `model.pt`, `model.report.json`, `model.epochs.jsonl` and `test-predictions.npz`. To train a new numerical reference too, use:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/run_comparison_local.py --full --train-reference `
+  --data data/processed/supervised.npz `
+  --output data/runs/new-reference-comparison --device cpu
+```
+
+These commands run the full training budget. Use a new output directory and `--device cuda` only with a working CUDA environment. The runner prepares inputs, builds OOF predictions, trains the GOES/direct/overlay models and runs inference/evaluation. It stops if a required reference is missing. `--resume` checks that the inputs, settings and code still match.
+
+## Other model / preprocessing code
+
+Veda's optional feature-processing code is under `scripts/`. It adds hour/day-of-year encodings, observation-age features, optional age filtering and training-range statistics. These extras were not used in the main 30/6/36/10 comparison. Their output stays separate from `supervised.npz`.
 
 ```powershell
 $env:WEATHER550_NPZ = 'data/processed/supervised.npz'
 .\.venv\Scripts\python.exe scripts/prepare_inputs.py --out data/processed/model_inputs.npz --time --doy --obs-age
 ```
 
-The preparation script leaves data unnormalized. Fit/apply statistics on the permitted training rows only. `--log-rain` calculates statistics on log1p rainfall; it does not transform the saved targets.
+That script leaves the arrays unnormalized. Fit statistics on training rows only. `--log-rain` calculates log1p statistics but does not transform the saved targets.
 
-Angelo's original FNO/Trainer/DefaultDataProcessor implementations are in `team_models/`, with the original filenames and training notes. The shared loader additions and `scripts/train_goes_with_raw_numerical.py` from 39a15eb are also present. `scripts/train_numerical_fnn.py` remains as the earlier numerical implementation. These are team implementations, not replacements for the fixed comparison runtime. The original GOES experiment still loads numerical tensors; the supported six-channel GOES path is the entry point in the Models table. The original direct trainer puts numerical channels before GOES, while the frozen direct path puts GOES before numerical. Their checkpoints should not be interchanged.
+Angelo's original NeuralOperator `Trainer` / `DefaultDataProcessor` scripts are under `team_models/`; `scripts/train_goes_with_raw_numerical.py` is also included. The main comparison code under `scripts/` uses a manual loop with normalization saved in the checkpoint. The two paths have different input ordering and checkpoint assumptions, so their checkpoints are not interchangeable. Use `NumericalPredictor.load()` for the main-run checkpoints. Longer development notes are in `HOW_TO_TRAIN.md`.
 
-The fixed runtime uses a manual loop and saves fitted normalization with its checkpoints. Original Trainer scripts retain their own preprocessing/checkpoint assumptions, including the shared-normalizer issues documented by expected-failure tests. Load fixed-runtime checkpoints through `NumericalPredictor.load()`. Source commits, file mappings and compatibility edits are recorded in `docs/CODE_PROVENANCE.json`. Team comments and original trainer sources have not been polished or relabeled as obsolete.
+---
 
-## Outputs
+## Project layout
 
-Each new run gets its own prepared-input cache, source metadata, numerical fold directories, checkpoints with normalization state, histories, prediction arrays and completion receipts. Full runs can produce comparison summaries in their own output directory. Smoke runs produce `smoke_report.json` and diagnostic prediction files instead. Historical results stay at their original locations and are not refreshed by smoke mode.
+```text
+src/weather550/   Data download, preprocessing, alignment and tensors
+scripts/          Dataset tools, main model runtime, local/Amarel runners
+team_models/      Original team trainers and their helpers
+experiments/      Original comparison settings and indices
+tests/            Data and model checks
+docs/readme/      README images and source notes
+```
+
+New runs write their own input caches, checkpoints, histories and prediction arrays under the chosen output directory. Smoke runs also write `smoke_report.json`.
+
+Build the code ZIP with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/build_code_submission.py
+```
+
+It writes `artifacts/CS550_Group14_Code.zip` with the code, tests, settings, training notes and README images. Data, checkpoints, environments, caches, logs, paper and presentation files are left out.
 
 ## Tests
 
@@ -115,29 +177,19 @@ Each new run gets its own prepared-input cache, source metadata, numerical fold 
 .\.venv\Scripts\python.exe -m pytest -q -W error
 ```
 
-Acquisition tests are offline. Modeling tests require the numerical dependencies. Veda's feature-processing tests are included. Two expected failures retain the known shared-normalizer issues; the fixed runtime uses its tested wrapper rather than changing those shared functions.
-
-## Repository layout
-
-```text
-src/weather550/       Source acquisition, preprocessing, alignment and tensors
-scripts/              Collection, fixed model runtime, inference and local/SLURM runners
-team_models/          Angelo's original Trainer implementations and matching helpers
-experiments/          Frozen comparison manifest
-tests/               Data, feature-processing and model contract tests
-docs/                 Provenance and historical verification records
-```
-
-Build the code-only submission with:
-
-```powershell
-.\.venv\Scripts\python.exe scripts/build_code_submission.py
-```
-
-The output is `artifacts/CS550_Group14_Code.zip`. It includes code, tests, configuration, README and the frozen manifest, with per-file checksums. It excludes datasets, checkpoints, environments, caches, SLURM logs, large historical verification exports, paper and presentation. Exclusion from the ZIP does not delete anything from the repository.
+Data tests are offline. Model tests need the numerical dependencies. Two expected failures document shared-normalizer behavior; the main runtime uses a separate wrapper for those cases.
 
 ## Notes
 
-Large data and model artifacts are outside Git. The frozen manifest preserves historical paths and settings; local overrides do not rewrite it. Historical numerical job 64567986 evaluated this test interval before the matched comparison, so the later comparison is not independent confirmation. Episode labels do not establish independent storms. Normalization uses training rows only, and overlay fitting/selection obeys the causal fold boundaries and assumed 24-hour label-availability embargo.
+Data and checkpoints stay outside Git. The earlier numerical run had already used the test interval before the four-model comparison, so the later comparison is not independent confirmation. Keep chronological splits and whole episodes together; episode labels do not prove independent storms. The OOF code also applies the original 24-hour label-availability embargo.
 
-Amarel support is optional for local users. Its batch scripts remain available; `CS550_PYTHON` overrides the executable in `scripts/amarel_comparisons.sbatch`. All heavy cluster work belongs on allocated SLURM compute nodes. A smoke pass establishes that the code path runs, not that the model has forecasting skill.
+Amarel is optional for local use. Its scripts use allocated SLURM compute nodes, and `CS550_PYTHON` can change the Python executable. The README images can be rebuilt with `python scripts/build_readme_figures.py --data data/processed/supervised.npz`.
+
+## Data sources
+
+- [NOAA/NESDIS/STAR: GOES-19 Band 13](https://www.star.nesdis.noaa.gov/GOES/conus_band.php?sat=G19&band=13&length=24)
+- [NOAA/NSSL: MRMS product tables](https://www.nssl.noaa.gov/projects/mrms/operational/tables.php), including MultiSensor_QPE_01H_Pass2
+- [Iowa Environmental Mesonet: ASOS/METAR archive](https://mesonet.agron.iastate.edu/request/download.phtml)
+- [NeuralOperator: FNO library](https://neuraloperator.github.io/dev/modules/generated/neuralop.models.FNO.html)
+
+README weather images are samples from the project dataset. GOES imagery is from NOAA/NESDIS and rainfall targets are from NOAA MRMS. They show observations and targets, not model predictions.

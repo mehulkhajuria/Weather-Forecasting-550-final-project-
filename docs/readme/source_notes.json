@@ -1,0 +1,21 @@
+{
+  "dataset_sha256": "f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842",
+  "sample_index": 478,
+  "issuance_utc": "2026-08-20T22:00:00Z",
+  "weather_figures": "Observed GOES and ASOS inputs; observed MRMS future targets only. No model or smoke predictions.",
+  "numerical_panel": "temperature_c at t; invalid cells are masked gray",
+  "counts": {
+    "attempted": 2208,
+    "usable": 2123,
+    "rainy": 923,
+    "dry": 1200,
+    "excluded": 85
+  },
+  "source_links": {
+    "goes": "https://www.star.nesdis.noaa.gov/GOES/conus_band.php?sat=G19&band=13&length=24",
+    "mrms": "https://www.nssl.noaa.gov/projects/mrms/operational/tables.php",
+    "asos": "https://mesonet.agron.iastate.edu/request/download.phtml",
+    "fno": "https://neuraloperator.github.io/dev/modules/generated/neuralop.models.FNO.html"
+  },
+  "regenerate": "python scripts/build_readme_figures.py --data data/processed/supervised.npz"
+}
