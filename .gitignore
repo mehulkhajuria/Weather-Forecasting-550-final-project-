@@ -22,6 +22,10 @@ data/processed/*
 *.npz
 *.parquet
 data/demo/
+data/runs/
+wheels/
+cs550-*.log
+slurm-*.out
 *.part
 *.pt
 *.pth
@@ -33,3 +37,4 @@ data/demo/
 credentials*.json
 dist/
 build/
+artifacts/CS550_Group14_Code.zip

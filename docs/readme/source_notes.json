@@ -1,0 +1,34 @@
+{
+  "dataset_sha256": "f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842",
+  "sample_index": 478,
+  "issuance_utc": "2026-08-20T22:00:00Z",
+  "weather_figures": "Observed GOES and ASOS inputs; observed MRMS future targets only. No model or smoke predictions.",
+  "numerical_panel": "temperature_c at t; invalid cells are masked gray",
+  "counts": {
+    "attempted": 2208,
+    "usable": 2123,
+    "rainy": 923,
+    "dry": 1200,
+    "excluded": 85
+  },
+  "source_links": {
+    "goes": "https://www.star.nesdis.noaa.gov/GOES/conus_band.php?sat=G19&band=13&length=24",
+    "mrms": "https://www.nssl.noaa.gov/projects/mrms/operational/tables.php",
+    "asos": "https://mesonet.agron.iastate.edu/request/download.phtml",
+    "fno": "https://neuraloperator.github.io/dev/modules/generated/neuralop.models.FNO.html"
+  },
+  "regenerate": "python scripts/build_readme_figures.py --data data/processed/supervised.npz",
+  "presentation_figures": {
+    "dataset_pipeline.png": {
+      "supplied_asset": "slide6_readme_crop.png",
+      "sha256": "64ee43948a70f279b29618922c7009f863c11582ee110316d6ac8b6f90e0b0b1",
+      "changes": "None; copied directly from the supplied presentation crop."
+    },
+    "model_comparison.png": {
+      "supplied_asset": "slide14_readme_crop.png",
+      "sha256": "a91534cef8d83341fb4f3c055b4eeb736adcc764670cda5686611ff42c9ddaae",
+      "changes": "None; copied directly from the supplied presentation crop."
+    }
+  },
+  "banner": "Current observed GOES frame from the same sample; inferno color scale, 200\u2013300 K."
+}
