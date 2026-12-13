@@ -6,6 +6,8 @@ This repo has the data and model code we used for our Rutgers CS550 Group 14 pro
 
 The final dataset has 2,123 hourly samples from August through October 2026. The code here builds that dataset, trains the models, loads checkpoints and runs the comparison. The original team trainers are included too.
 
+[Models](#models) · [Data](#data) · [Setup](#setup) · [Quick model check](#quick-model-check) · [Tests](#tests)
+
 ---
 
 ## Models

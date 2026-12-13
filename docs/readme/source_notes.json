@@ -33,7 +33,7 @@
   "banner": "Current observed GOES frame from the same sample; inferno color scale, 200\u2013300 K.",
   "banner_font": {
     "family": "Barlow Condensed SemiBold",
-    "fill_opacity": 0.7,
+    "fill_opacity": 0.95,
     "source": "https://github.com/google/fonts/tree/main/ofl/barlowcondensed",
     "license": "SIL Open Font License 1.1; docs/readme/fonts/OFL.txt"
   }

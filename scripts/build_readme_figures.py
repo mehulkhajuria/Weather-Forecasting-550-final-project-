@@ -22,23 +22,23 @@ def field(values,mask):
 
 
 def banner(out,goes,goes_mask,rain,rain_mask,stamp):
-    fig=plt.figure(figsize=(16,4.3),facecolor='none')
-    ax=fig.add_axes([0,0,1,1]);ax.set_xlim(0,1600);ax.set_ylim(0,430);ax.axis('off')
-    clip=FancyBboxPatch((8,8),1584,414,boxstyle='round,pad=0,rounding_size=30',
+    fig=plt.figure(figsize=(16,4.8),facecolor='none')
+    ax=fig.add_axes([0,0,1,1]);ax.set_xlim(0,1600);ax.set_ylim(0,480);ax.axis('off')
+    clip=FancyBboxPatch((8,8),1584,464,boxstyle='round,pad=0,rounding_size=30',
                        facecolor='none',edgecolor='none')
     ax.add_patch(clip)
     colors=plt.get_cmap('inferno').copy();colors.set_bad('#091b30')
     image=ax.imshow(field(goes[-1,0],goes_mask[-1,0]),cmap=colors,vmin=200,vmax=300,
-                    interpolation='nearest',aspect='auto',extent=(8,1592,8,422))
+                    interpolation='nearest',aspect='auto',extent=(8,1592,8,472))
     image.set_clip_path(clip)
     # A translucent navy tint keeps the title readable over the observed pixels.
     tint=np.zeros((2,1600,4));tint[:,:,:3]=[9/255,27/255,48/255]
     tint[:,:,3]=np.linspace(.76,.12,1600)
-    shade=ax.imshow(tint,extent=(8,1592,8,422),aspect='auto',interpolation='bilinear')
+    shade=ax.imshow(tint,extent=(8,1592,8,472),aspect='auto',interpolation='bilinear')
     shade.set_clip_path(clip)
     title_font=FontProperties(fname=ROOT/'docs/readme/fonts/BarlowCondensed-SemiBold.ttf')
-    ax.text(78,215,'Weather Forecasting with FNNs',fontsize=64,
-            fontproperties=title_font,color=(.88,.99,1.,.70),va='center')
+    ax.text(78,240,'Weather Forecasting with FNNs',fontsize=72,
+            fontproperties=title_font,color=(1.,1.,1.,.95),va='center')
     fig.savefig(out/'banner.png',dpi=100,transparent=True);plt.close(fig)
 
 
@@ -114,7 +114,7 @@ def main():
           'fno':'https://neuraloperator.github.io/dev/modules/generated/neuralop.models.FNO.html'},
         'regenerate':'python scripts/build_readme_figures.py --data data/processed/supervised.npz'}
     notes['banner']='Current observed GOES frame from the same sample; inferno color scale, 200–300 K.'
-    notes['banner_font']={'family':'Barlow Condensed SemiBold','fill_opacity':0.70,
+    notes['banner_font']={'family':'Barlow Condensed SemiBold','fill_opacity':0.95,
         'source':'https://github.com/google/fonts/tree/main/ofl/barlowcondensed',
         'license':'SIL Open Font License 1.1; docs/readme/fonts/OFL.txt'}
     notes['presentation_figures']={}
