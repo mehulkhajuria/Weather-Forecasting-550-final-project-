@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-FOLDERS=['src/weather550','scripts','team_models','tests','.github/workflows']
+FOLDERS=['src/weather550','scripts','tests','.github/workflows']
 FILES=['README.md','LICENSE.txt','HOW_TO_TRAIN.md','pyproject.toml','requirements-numerical.txt',
     'requirements-lock-windows-py313.txt','.gitignore','.gitattributes',
     'experiments/comparison_manifest.json','docs/CODE_PROVENANCE.json','docs/PILOT_DATA_VERIFICATION.json',
@@ -29,7 +29,7 @@ def build(output,root=ROOT):
     root=Path(root).resolve();output=Path(output).resolve()
     paths=source_files(root)
     required=['README.md','scripts/run_comparison_local.py','scripts/feature_processing.py',
-        'scripts/train_goes_with_raw_numerical.py','team_models/train_numerical_fnn_with_validity.py',
+        'scripts/train_goes_with_raw_numerical.py',
         'scripts/build_delivery.py','scripts/collection_periods.json','tests/test_feature_processing.py',
         'experiments/comparison_manifest.json']
     names={p.relative_to(root).as_posix() for p in paths}

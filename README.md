@@ -13,7 +13,9 @@
 
 This repo has the data and model code we used for our Rutgers CS550 Group 14 project. We combine GOES-19 imagery with station observations and compare four FNO input setups for +1h and +3h rainfall prediction on a 32x32 grid.
 
-The final dataset has 2,123 hourly samples from August through October 2026. The code here builds that dataset, trains the models, loads checkpoints and runs the comparison. The original team trainers are included too.
+The final dataset has 2,123 hourly samples from August through October 2026. The code here builds that dataset, trains the models, loads checkpoints and runs the comparison.
+
+The [final report](paper/ProjectPaper.pdf) and [presentation](presentation/Massive%20Data%20Mining%20Final%20Presentation.pptx) are included in the repo. The report includes each member's contribution. [Download Group14_FinalProject.zip](https://github.com/mehulkhajuria/Weather-Forecasting-550-final-project-/releases/download/v1/Group14_FinalProject.zip) for the combined report, slides and code.
 
 ---
 
@@ -165,7 +167,7 @@ $env:WEATHER550_NPZ = 'data/processed/supervised.npz'
 
 That script leaves the arrays unnormalized. Fit statistics on training rows only. `--log-rain` calculates log1p statistics but does not transform the saved targets.
 
-Angelo's original NeuralOperator `Trainer` / `DefaultDataProcessor` scripts are under `team_models/`; `scripts/train_goes_with_raw_numerical.py` is also included. The main comparison code under `scripts/` uses a manual loop with normalization saved in the checkpoint. The two paths have different input ordering and checkpoint assumptions, so their checkpoints are not interchangeable. Use `NumericalPredictor.load()` for the main-run checkpoints. Longer development notes are in `HOW_TO_TRAIN.md`.
+Angelo's direct-numerical trainer is `scripts/train_goes_with_raw_numerical.py`. The main comparison code under `scripts/` uses a manual loop with normalization saved in the checkpoint. The two paths have different input ordering and checkpoint assumptions, so their checkpoints are not interchangeable. Use `NumericalPredictor.load()` for the main-run checkpoints. Longer development notes are in `HOW_TO_TRAIN.md`.
 
 ---
 
@@ -174,7 +176,8 @@ Angelo's original NeuralOperator `Trainer` / `DefaultDataProcessor` scripts are 
 ```text
 src/weather550/   Data download, preprocessing, alignment and tensors
 scripts/          Dataset tools, main model runtime, local/Amarel runners
-team_models/      Original team trainers and their helpers
+paper/            Final report PDF
+presentation/     Final presentation
 experiments/      Original comparison settings and indices
 tests/            Data and model checks
 docs/readme/      README images and source notes
@@ -189,6 +192,14 @@ Build the code ZIP with:
 ```
 
 It writes `artifacts/CS550_Group14_Code.zip` with the code, tests, settings, training notes and README images. Data, checkpoints, environments, caches, logs, paper and presentation files are left out.
+
+To package the report, slides and code together for Group 14's final submission:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/build_final_submission.py
+```
+
+This writes `artifacts/Group14_FinalProject.zip`. The large dataset and checkpoints stay outside the ZIP; the commands above rebuild the data and run the models.
 
 ## Tests
 

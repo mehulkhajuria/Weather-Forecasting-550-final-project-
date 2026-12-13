@@ -1,4 +1,4 @@
-README.md has the final setup and local commands. This file keeps the longer training notes from development, including the Amarel comparison commands and Veda's input-preparation notes. The original team training notes are also in team_models/HOW_TO_TRAIN.md.
+README.md has the final setup and local commands. This file keeps the longer training notes from development, including the Amarel comparison commands and Veda's input-preparation notes.
 
 # Numerical training on `numerical-fix`
 

@@ -51,7 +51,7 @@
       "tests/test_feature_processing.py"
     ],
     "shared_helper": "DATA_PATH environment override retained; shared normalization/loss unchanged.",
-    "documentation": "Original preparation section retained in HOW_TO_TRAIN.md; original team notes also preserved in team_models/HOW_TO_TRAIN.md.",
+    "documentation": "Original preparation section retained in HOW_TO_TRAIN.md. The obsolete team_models snapshot was removed from main for the final submission; its earlier source mapping remains below as a history record.",
     "integration": "Cherry-picked with original author; documentation conflict retains both workflows."
   },
   "angelo": {
@@ -62,6 +62,7 @@
       "39a15eb234d107871f8691bca75248bfbefa7946"
     ],
     "author": "Angelo Tolentino",
+    "original_snapshot_status": "The team_models directory was removed from main at the user's request. The following paths describe the earlier snapshot, retrievable from its recorded Git source commits, rather than current files.",
     "original_sources": {
       "team_models/HOW_TO_TRAIN.md": {
         "source": "39a15eb:HOW_TO_TRAIN.md",
