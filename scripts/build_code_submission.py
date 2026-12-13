@@ -11,7 +11,8 @@ FILES=['README.md','HOW_TO_TRAIN.md','pyproject.toml','requirements-numerical.tx
     'requirements-lock-windows-py313.txt','.gitignore','.gitattributes',
     'experiments/comparison_manifest.json','docs/CODE_PROVENANCE.json','docs/PILOT_DATA_VERIFICATION.json',
     'docs/readme/banner.png','docs/readme/example_sample.png','docs/readme/dataset_counts.png',
-    'docs/readme/dataset_pipeline.png','docs/readme/model_comparison.png','docs/readme/source_notes.json']
+    'docs/readme/dataset_pipeline.png','docs/readme/model_comparison.png','docs/readme/source_notes.json',
+    'docs/readme/fonts/BarlowCondensed-SemiBold.ttf','docs/readme/fonts/OFL.txt']
 
 
 def source_files(root):
@@ -19,7 +20,7 @@ def source_files(root):
     candidates=[root/name for name in FILES]
     for name in FOLDERS:
         candidates.extend((root/name).rglob('*'))
-    allowed={'.py','.ps1','.sh','.sbatch','.json','.md','.toml','.txt','.yml','.yaml','.png'}
+    allowed={'.py','.ps1','.sh','.sbatch','.json','.md','.toml','.txt','.yml','.yaml','.png','.ttf'}
     return sorted({p for p in candidates if p.is_file() and '__pycache__' not in p.parts
         and (p.suffix in allowed or p.name in ['.gitignore','.gitattributes'])})
 

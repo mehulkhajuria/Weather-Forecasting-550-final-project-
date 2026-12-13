@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.png" alt="CS550 Weather Forecasting" width="100%">
+  <img src="docs/readme/banner.png" alt="Weather Forecasting with FNNs" width="100%">
 </p>
 
 This repo has the data and model code we used for our Rutgers CS550 Group 14 project. We combine GOES-19 imagery with station observations and compare four FNO input setups for +1h and +3h rainfall prediction on a 32x32 grid.

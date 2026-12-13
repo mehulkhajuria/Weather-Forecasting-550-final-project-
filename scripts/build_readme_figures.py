@@ -36,15 +36,9 @@ def banner(out,goes,goes_mask,rain,rain_mask,stamp):
     tint[:,:,3]=np.linspace(.76,.12,1600)
     shade=ax.imshow(tint,extent=(8,1592,8,422),aspect='auto',interpolation='bilinear')
     shade.set_clip_path(clip)
-    font_path=Path('C:/Windows/Fonts/bahnschrift.ttf')
-    title_font=FontProperties(fname=font_path) if font_path.exists() else FontProperties(
-        family='DejaVu Sans',weight='bold',stretch='condensed')
-    ax.text(78,330,'CS550',fontsize=33,fontproperties=title_font,color='#f3f8ff')
-    ax.text(75,235,'Weather Forecasting',fontsize=49,fontproperties=title_font,color='#9aeeee')
-    ax.text(80,155,'GOES-19 + numerical observations → +1h / +3h rainfall',
-            fontsize=16,color='#f1f6fb')
-    ax.text(80,65,'Rutgers CS550 · Fall 2026',fontsize=13,color='#d9e7f3')
-    ax.text(1550,32,'Observed GOES-19 · Band 13',ha='right',fontsize=10,color='#e4ecf4')
+    title_font=FontProperties(fname=ROOT/'docs/readme/fonts/BarlowCondensed-SemiBold.ttf')
+    ax.text(78,215,'Weather Forecasting with FNNs',fontsize=64,
+            fontproperties=title_font,color=(.88,.99,1.,.70),va='center')
     fig.savefig(out/'banner.png',dpi=100,transparent=True);plt.close(fig)
 
 
@@ -120,6 +114,9 @@ def main():
           'fno':'https://neuraloperator.github.io/dev/modules/generated/neuralop.models.FNO.html'},
         'regenerate':'python scripts/build_readme_figures.py --data data/processed/supervised.npz'}
     notes['banner']='Current observed GOES frame from the same sample; inferno color scale, 200–300 K.'
+    notes['banner_font']={'family':'Barlow Condensed SemiBold','fill_opacity':0.70,
+        'source':'https://github.com/google/fonts/tree/main/ofl/barlowcondensed',
+        'license':'SIL Open Font License 1.1; docs/readme/fonts/OFL.txt'}
     notes['presentation_figures']={}
     for source,name in [('slide6_readme_crop.png','dataset_pipeline.png'),
                         ('slide14_readme_crop.png','model_comparison.png')]:
