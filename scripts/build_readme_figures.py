@@ -7,6 +7,8 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
+from matplotlib.font_manager import FontProperties
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA_SHA='f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842'
@@ -20,24 +22,30 @@ def field(values,mask):
 
 
 def banner(out,goes,goes_mask,rain,rain_mask,stamp):
-    fig=plt.figure(figsize=(16,4.3),facecolor='#091b30')
-    ax=fig.add_axes([.65,0,.35,1])
+    fig=plt.figure(figsize=(16,4.3),facecolor='none')
+    ax=fig.add_axes([0,0,1,1]);ax.set_xlim(0,1600);ax.set_ylim(0,430);ax.axis('off')
+    clip=FancyBboxPatch((8,8),1584,414,boxstyle='round,pad=0,rounding_size=30',
+                       facecolor='none',edgecolor='none')
+    ax.add_patch(clip)
     colors=plt.get_cmap('inferno').copy();colors.set_bad('#091b30')
-    ax.imshow(field(goes[-1,0],goes_mask[-1,0]),cmap=colors,vmin=200,vmax=300,
-              interpolation='nearest',aspect='auto')
-    ax.set_xticks(np.arange(-.5,32,1),minor=True);ax.set_yticks(np.arange(-.5,32,1),minor=True)
-    ax.grid(which='minor',color='#091b30',alpha=.22,linewidth=.4)
-    ax.tick_params(which='both',bottom=False,left=False,labelbottom=False,labelleft=False)
-    for spine in ax.spines.values():spine.set_visible(False)
-    fig.text(.04,.77,'CS550',fontsize=37,weight='bold',color='#f1f6fb')
-    fig.text(.04,.54,'Weather Forecasting',fontsize=43,weight='bold',color='#66d9df',
-             fontfamily='DejaVu Sans',fontstretch='condensed')
-    fig.text(.043,.32,'GOES-19 + numerical observations → +1h / +3h rainfall',
-             fontsize=15.5,color='#d9e7f3')
-    fig.text(.043,.105,'Rutgers CS550 · Fall 2026',fontsize=13,color='#9ab2ca')
-    fig.text(.975,.045,'Observed Band 13 · 200–300 K',ha='right',fontsize=10,color='white',
-             bbox={'facecolor':'#091b30','edgecolor':'none','alpha':.85,'pad':5})
-    fig.savefig(out/'banner.png',dpi=100,facecolor=fig.get_facecolor());plt.close(fig)
+    image=ax.imshow(field(goes[-1,0],goes_mask[-1,0]),cmap=colors,vmin=200,vmax=300,
+                    interpolation='nearest',aspect='auto',extent=(8,1592,8,422))
+    image.set_clip_path(clip)
+    # A translucent navy tint keeps the title readable over the observed pixels.
+    tint=np.zeros((2,1600,4));tint[:,:,:3]=[9/255,27/255,48/255]
+    tint[:,:,3]=np.linspace(.76,.12,1600)
+    shade=ax.imshow(tint,extent=(8,1592,8,422),aspect='auto',interpolation='bilinear')
+    shade.set_clip_path(clip)
+    font_path=Path('C:/Windows/Fonts/bahnschrift.ttf')
+    title_font=FontProperties(fname=font_path) if font_path.exists() else FontProperties(
+        family='DejaVu Sans',weight='bold',stretch='condensed')
+    ax.text(78,330,'CS550',fontsize=33,fontproperties=title_font,color='#f3f8ff')
+    ax.text(75,235,'Weather Forecasting',fontsize=49,fontproperties=title_font,color='#9aeeee')
+    ax.text(80,155,'GOES-19 + numerical observations → +1h / +3h rainfall',
+            fontsize=16,color='#f1f6fb')
+    ax.text(80,65,'Rutgers CS550 · Fall 2026',fontsize=13,color='#d9e7f3')
+    ax.text(1550,32,'Observed GOES-19 · Band 13',ha='right',fontsize=10,color='#e4ecf4')
+    fig.savefig(out/'banner.png',dpi=100,transparent=True);plt.close(fig)
 
 
 def example(out,goes,goes_mask,numerical,num_mask,rain,rain_mask,lat,lon,stamp):
