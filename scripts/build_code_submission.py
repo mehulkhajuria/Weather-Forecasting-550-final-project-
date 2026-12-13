@@ -7,7 +7,7 @@ import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
 FOLDERS=['src/weather550','scripts','team_models','tests','.github/workflows']
-FILES=['README.md','HOW_TO_TRAIN.md','pyproject.toml','requirements-numerical.txt',
+FILES=['README.md','LICENSE.txt','HOW_TO_TRAIN.md','pyproject.toml','requirements-numerical.txt',
     'requirements-lock-windows-py313.txt','.gitignore','.gitattributes',
     'experiments/comparison_manifest.json','docs/CODE_PROVENANCE.json','docs/PILOT_DATA_VERIFICATION.json',
     'docs/readme/banner.png','docs/readme/example_sample.png','docs/readme/dataset_counts.png',

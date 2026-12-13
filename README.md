@@ -1,13 +1,14 @@
-# Weather Forecasting with FNNs - Regional Rainfall
+# Weather Forecasting with FNOs - Regional Rainfall
 
 [![Python: 3.13](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)](#setup)
 [![Model: 2D FNO](https://img.shields.io/badge/Model-2D_FNO-74639a?style=flat-square)](#models)
 [![Dataset: 2,123 samples](https://img.shields.io/badge/Dataset-2%2C123_samples-168b99?style=flat-square)](#data)
 [![Forecast: +1h / +3h](https://img.shields.io/badge/Forecast-%2B1h_%2F_%2B3h-6854a3?style=flat-square)](#models)
 [![Study: Aug–Oct 2026](https://img.shields.io/badge/Study-Aug%E2%80%93Oct_2026-345c86?style=flat-square)](#data)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm_Noncommercial-orange?style=flat-square)](LICENSE.txt)
 
 <p align="center">
-  <img src="docs/readme/banner.png" alt="Weather Forecasting with FNNs" width="100%">
+  <img src="docs/readme/banner.png" alt="Weather Forecasting with FNOs" width="100%">
 </p>
 
 This repo has the data and model code we used for our Rutgers CS550 Group 14 project. We combine GOES-19 imagery with station observations and compare four FNO input setups for +1h and +3h rainfall prediction on a 32x32 grid.
@@ -198,6 +199,10 @@ Data tests are offline. Model tests need the numerical dependencies. Two expecte
 Data and checkpoints stay outside Git. The earlier numerical run had already used the test interval before the four-model comparison, so the later comparison is not independent confirmation. Keep chronological splits and whole episodes together; episode labels do not prove independent storms. The OOF code also applies the original 24-hour label-availability embargo.
 
 Amarel is optional for local use. Its scripts use allocated SLURM compute nodes, and `CS550_PYTHON` can change the Python executable. The README images can be rebuilt with `python scripts/build_readme_figures.py --data data/processed/supervised.npz`.
+
+## License
+
+The project code uses the [PolyForm Noncommercial License 1.0.0](LICENSE.txt). It allows noncommercial use under the terms in that file. Third-party dependencies, source data and the bundled [Barlow font](docs/readme/fonts/OFL.txt) keep their own terms.
 
 ## Data sources
 

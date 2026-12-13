@@ -37,7 +37,7 @@ def banner(out,goes,goes_mask,rain,rain_mask,stamp):
     shade=ax.imshow(tint,extent=(8,1592,8,472),aspect='auto',interpolation='bilinear')
     shade.set_clip_path(clip)
     title_font=FontProperties(fname=ROOT/'docs/readme/fonts/BarlowCondensed-SemiBold.ttf')
-    ax.text(78,240,'Weather Forecasting with FNNs',fontsize=72,
+    ax.text(78,240,'Weather Forecasting with FNOs',fontsize=72,
             fontproperties=title_font,color=(1.,1.,1.,.95),va='center')
     fig.savefig(out/'banner.png',dpi=100,transparent=True);plt.close(fig)
 
