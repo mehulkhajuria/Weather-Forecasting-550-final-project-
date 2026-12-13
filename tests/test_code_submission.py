@@ -12,7 +12,7 @@ def test_code_package_contains_all_team_paths_and_no_run_artifacts(tmp_path):
         for suffix in ['scripts/prepare_inputs.py','scripts/check_alignment.py','team_models/train_goes_overlaid_numerical.py',
                        'scripts/comparison_experiments.py','src/weather550/collect.py','tests/test_study.py',
                        'docs/readme/banner.png','docs/readme/example_sample.png','docs/readme/dataset_counts.png',
-                       'docs/readme/model_flow.png','docs/readme/source_notes.json']:
+                       'docs/readme/dataset_pipeline.png','docs/readme/model_comparison.png','docs/readme/source_notes.json']:
             assert 'CS550_Group14_Code/'+suffix in names
         assert not any(name.endswith(('.pt','.npz','.log','.pyc','.pdf','.pptx')) for name in names)
         assert not any('/paper/' in name or '/presentation/' in name or '/.git/' in name for name in names)

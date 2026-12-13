@@ -11,7 +11,7 @@ FILES=['README.md','HOW_TO_TRAIN.md','pyproject.toml','requirements-numerical.tx
     'requirements-lock-windows-py313.txt','.gitignore','.gitattributes',
     'experiments/comparison_manifest.json','docs/CODE_PROVENANCE.json','docs/PILOT_DATA_VERIFICATION.json',
     'docs/readme/banner.png','docs/readme/example_sample.png','docs/readme/dataset_counts.png',
-    'docs/readme/model_flow.png','docs/readme/source_notes.json']
+    'docs/readme/dataset_pipeline.png','docs/readme/model_comparison.png','docs/readme/source_notes.json']
 
 
 def source_files(root):

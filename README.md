@@ -1,6 +1,6 @@
-![CS550 Weather Forecasting](docs/readme/banner.png)
-
-# CS550 Weather Forecasting
+<p align="center">
+  <img src="docs/readme/banner.png" alt="CS550 Weather Forecasting" width="100%">
+</p>
 
 This repo has the data and model code we used for our Rutgers CS550 Group 14 project. We combine GOES-19 imagery with station observations and compare four FNO input setups for +1h and +3h rainfall prediction on a 32x32 grid.
 
@@ -19,7 +19,11 @@ The final dataset has 2,123 hourly samples from August through October 2026. The
 
 The overlay uses two rainfall maps predicted by earlier numerical models, not the observed future rainfall. We use four causal out-of-fold (OOF) numerical fits to build those inputs. The implementation is NeuralOperator FNO, not AFNO.
 
-## Training settings
+![Direct fusion and learned overlay](docs/readme/model_comparison.png)
+
+Direct fusion and learned-overlay inputs from our final presentation.
+
+### Training settings
 
 | Setting | Value |
 |---|---|
@@ -37,18 +41,20 @@ The overlay uses two rainfall maps predicted by earlier numerical models, not th
 | Scheduler T_max | `100` |
 | Minimum learning rate | `0.00003` |
 | Seed | `550` |
-| Checkpoint choice | lowest validation normalized MSE |
+| Checkpoint choice | lowest normalized validation MSE |
 | Normalization | fit using training rows only |
 
 The main comparison uses 1,405 training, 192 validation and 493 test examples, with 33 boundary exclusions. The three GOES-based models use the same 779-example training subset after the OOF warm-up/boundary exclusions. The original comparison settings and sample indices are in `experiments/comparison_manifest.json`. We left that file unchanged.
-
-![Weather data and model flow](docs/readme/model_flow.png)
 
 ---
 
 ## Data
 
 We attempted every hourly issuance from August 1, 2026 00:00 UTC through November 1, 2026 00:00 UTC, exclusive. That gives 2,208 attempted hours: 2,123 usable samples and 85 excluded hours. The usable samples include 923 rainy and 1,200 dry hours.
+
+![Dataset pipeline](docs/readme/dataset_pipeline.png)
+
+Data pipeline used to build supervised.npz from GOES-19, ASOS and MRMS.
 
 ![Dataset counts](docs/readme/dataset_counts.png)
 
@@ -64,7 +70,7 @@ The grid covers 39.2-41.2 N and -75.3 to -73.0 longitude. Numerical grids come f
 
 ![Example inputs and targets](docs/readme/example_sample.png)
 
-One sample from the final dataset: current GOES/numerical inputs and the two rainfall targets. The banner shows the three GOES history frames from the same sample.
+One sample from the final dataset: current GOES/numerical inputs and the two rainfall targets. The banner uses the current GOES frame from the same sample with an infrared color scale.
 
 Put the dataset at `data/processed/supervised.npz`, or pass its location with `--data`. Its SHA-256 is:
 

@@ -7,7 +7,6 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch
 
 ROOT=Path(__file__).resolve().parents[1]
 DATA_SHA='f1490d9d1acb3d11027f24c33b05d313574b5a6cf52541feaffcab35bc87e842'
@@ -21,23 +20,24 @@ def field(values,mask):
 
 
 def banner(out,goes,goes_mask,rain,rain_mask,stamp):
-    fig=plt.figure(figsize=(15.6,3.9),facecolor='white')
-    fig.text(.035,.71,'CS550 Weather\nForecasting',fontsize=27,weight='bold',color='#243449',linespacing=1.15)
-    fig.text(.035,.34,'GOES + numerical observations\n→ +1h / +3h rainfall',fontsize=14,color='#4c596b',linespacing=1.5)
-    fig.text(.035,.105,stamp+' UTC\n32×32 grids · observed inputs and targets',fontsize=10,color=GRAY,linespacing=1.5)
-    fig.text(.32,.89,'GOES-19 Band 13',fontsize=15,weight='bold',color=BLUE)
-    for i,label in enumerate(['t−2h','t−1h','t']):
-        ax=fig.add_axes([.32+i*.16,.20,.145,.58])
-        ax.imshow(field(goes[i,0],goes_mask[i,0]),cmap='gray_r',vmin=200,vmax=300,interpolation='nearest',aspect='auto')
-        ax.set_title(label,fontsize=11,pad=6);ax.set_xticks([]);ax.set_yticks([])
-        for spine in ax.spines.values(): spine.set_color('#cbd0d8')
-    fig.text(.32,.11,'Brightness temperature: 200 K (cold) → 300 K (warm)',fontsize=10,color=GRAY)
-    ax=fig.add_axes([.82,.20,.145,.58])
-    ax.imshow(field(rain[0],rain_mask[0]),cmap='Blues',vmin=0,vmax=max(1.,float(rain.max())),interpolation='nearest',aspect='auto')
-    ax.set_title('MRMS +1h target',fontsize=12,color=BLUE,pad=12);ax.set_xticks([]);ax.set_yticks([])
-    for spine in ax.spines.values():spine.set_color('#cbd0d8')
-    fig.text(.82,.11,f'Hourly rainfall: 0–{rain.max():.1f} mm',fontsize=10,color=GRAY)
-    fig.savefig(out/'banner.png',dpi=100);plt.close(fig)
+    fig=plt.figure(figsize=(16,4.3),facecolor='#091b30')
+    ax=fig.add_axes([.65,0,.35,1])
+    colors=plt.get_cmap('inferno').copy();colors.set_bad('#091b30')
+    ax.imshow(field(goes[-1,0],goes_mask[-1,0]),cmap=colors,vmin=200,vmax=300,
+              interpolation='nearest',aspect='auto')
+    ax.set_xticks(np.arange(-.5,32,1),minor=True);ax.set_yticks(np.arange(-.5,32,1),minor=True)
+    ax.grid(which='minor',color='#091b30',alpha=.22,linewidth=.4)
+    ax.tick_params(which='both',bottom=False,left=False,labelbottom=False,labelleft=False)
+    for spine in ax.spines.values():spine.set_visible(False)
+    fig.text(.04,.77,'CS550',fontsize=37,weight='bold',color='#f1f6fb')
+    fig.text(.04,.54,'Weather Forecasting',fontsize=43,weight='bold',color='#66d9df',
+             fontfamily='DejaVu Sans',fontstretch='condensed')
+    fig.text(.043,.32,'GOES-19 + numerical observations → +1h / +3h rainfall',
+             fontsize=15.5,color='#d9e7f3')
+    fig.text(.043,.105,'Rutgers CS550 · Fall 2026',fontsize=13,color='#9ab2ca')
+    fig.text(.975,.045,'Observed Band 13 · 200–300 K',ha='right',fontsize=10,color='white',
+             bbox={'facecolor':'#091b30','edgecolor':'none','alpha':.85,'pad':5})
+    fig.savefig(out/'banner.png',dpi=100,facecolor=fig.get_facecolor());plt.close(fig)
 
 
 def example(out,goes,goes_mask,numerical,num_mask,rain,rain_mask,lat,lon,stamp):
@@ -74,36 +74,12 @@ def counts(out,rainy,dry,excluded,attempted):
     fig.savefig(out/'dataset_counts.png',dpi=120);plt.close(fig)
 
 
-def flow(out):
-    fig,ax=plt.subplots(figsize=(14.4,7),layout='constrained');ax.axis('off');ax.set_xlim(0,1);ax.set_ylim(0,1)
-    def label(x,y,text,size=13,color='#243449',weight='normal',ha='center'):
-        ax.text(x,y,text,fontsize=size,color=color,weight=weight,ha=ha,va='center',linespacing=1.35)
-    def arrow(a,b,color=GRAY,style='-'):
-        ax.add_patch(FancyArrowPatch(a,b,arrowstyle='->',mutation_scale=16,lw=1.3,color=color,linestyle=style))
-    label(.5,.97,'From weather observations to rainfall forecasts',20,weight='bold')
-    label(.17,.86,'GOES-19\nBand 13 imagery',color=BLUE)
-    label(.49,.86,'TTN / EWR ASOS\nFive surface variables',color=BLUE)
-    label(.83,.86,'MRMS hourly rainfall\nFuture labels only',color=PURPLE)
-    arrow((.17,.80),(.35,.73));arrow((.49,.80),(.43,.73));arrow((.83,.80),(.67,.73),PURPLE)
-    label(.5,.69,'Aligned 32×32 dataset',16,weight='bold')
-    label(.5,.64,'Historical X: t−2h, t−1h, t   |   Target Y: one-hour rain ending at +1h and +3h',12)
-    label(.025,.55,'Four input setups',13,weight='bold',ha='left')
-    rows=[(.47,'Numerical only · 30 channels'),(.36,'GOES only · 6 channels'),
-          (.25,'GOES + numerical · 36 channels'),(.10,'GOES + predicted rain · 10 channels')]
-    for y,text in rows:
-        label(.025,y,text,13,ha='left');arrow((.43,y),(.52,y),BLUE)
-        label(.59,y,'2D FNO',14,weight='bold');arrow((.67,y),(.75,y),BLUE)
-        label(.86,y,'+1h / +3h rainfall maps',12)
-    label(.025,.145,'Earlier numerical fits → later-block rain predictions (causal OOF)',11,PURPLE,ha='left')
-    label(.5,.015,'Channels include value/mask pairs. MRMS labels are used for training and evaluation, not as historical inputs.',11,color=GRAY)
-    fig.savefig(out/'model_flow.png',dpi=110);plt.close(fig)
-
-
 def main():
     parser=argparse.ArgumentParser(__doc__)
     parser.add_argument('--data',type=Path,default=ROOT/'data/processed/supervised.npz')
     parser.add_argument('--sample-index',type=int,default=478)
     parser.add_argument('--out',type=Path,default=ROOT/'docs/readme')
+    parser.add_argument('--banner-only',action='store_true')
     args=parser.parse_args()
     with args.data.open('rb') as source:checksum=hashlib.file_digest(source,'sha256').hexdigest()
     if checksum!=DATA_SHA:raise ValueError('Use the original project dataset for README figures')
@@ -120,8 +96,12 @@ def main():
     study=json.loads((ROOT/'scripts/collection_periods.json').read_text())['study']
     attempted=int((np.datetime64(study['end'].removesuffix('Z'))-np.datetime64(study['start'].removesuffix('Z')))/np.timedelta64(1,'h'))
     args.out.mkdir(parents=True,exist_ok=True)
-    banner(args.out,goes,gm,rain,rm,stamp);example(args.out,goes,gm,numerical,nm,rain,rm,lat,lon,stamp)
-    counts(args.out,rainy,dry,attempted-usable,attempted);flow(args.out)
+    banner(args.out,goes,gm,rain,rm,stamp)
+    if args.banner_only:
+        print("Updated banner from observed sample",index)
+        return
+    example(args.out,goes,gm,numerical,nm,rain,rm,lat,lon,stamp)
+    counts(args.out,rainy,dry,attempted-usable,attempted)
     notes={'dataset_sha256':checksum,'sample_index':index,'issuance_utc':stamp.replace(' ','T')+'Z',
         'weather_figures':'Observed GOES and ASOS inputs; observed MRMS future targets only. No model or smoke predictions.',
         'numerical_panel':'temperature_c at t; invalid cells are masked gray',
@@ -131,8 +111,17 @@ def main():
           'asos':'https://mesonet.agron.iastate.edu/request/download.phtml',
           'fno':'https://neuraloperator.github.io/dev/modules/generated/neuralop.models.FNO.html'},
         'regenerate':'python scripts/build_readme_figures.py --data data/processed/supervised.npz'}
+    notes['banner']='Current observed GOES frame from the same sample; inferno color scale, 200–300 K.'
+    notes['presentation_figures']={}
+    for source,name in [('slide6_readme_crop.png','dataset_pipeline.png'),
+                        ('slide14_readme_crop.png','model_comparison.png')]:
+        image=args.out/name
+        if image.exists():
+            notes['presentation_figures'][name]={'supplied_asset':source,
+                'sha256':hashlib.sha256(image.read_bytes()).hexdigest(),
+                'changes':'None; copied directly from the supplied presentation crop.'}
     (args.out/'source_notes.json').write_text(json.dumps(notes,indent=2)+'\n',encoding='utf-8')
-    print('Created four README figures from sample',index)
+    print('Created three data-derived README figures from sample',index)
 
 
 if __name__=='__main__':main()
