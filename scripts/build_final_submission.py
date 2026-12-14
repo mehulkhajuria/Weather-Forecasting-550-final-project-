@@ -1,6 +1,5 @@
 """Package the committed repository with duplicate report, slides and README outside it."""
 import argparse
-from copy import copy
 import hashlib
 from io import BytesIO
 from pathlib import Path
@@ -15,24 +14,28 @@ REPO_FOLDER='Weather-Forecasting-550-final-project-/'
 
 def build(output,root=ROOT,ref='HEAD'):
     root=Path(root).resolve();output=Path(output).resolve()
-    archive=subprocess.check_output(['git','-C',str(root),'archive','--format=zip',ref])
     tracked=subprocess.check_output(['git','-C',str(root),'ls-tree','-r','--name-only','-z',ref])
-    names={name.decode('utf-8') for name in tracked.split(b'\0') if name}
+    names=sorted(name.decode('utf-8') for name in tracked.split(b'\0') if name)
+    queries=''.join(ref+':'+name+'\n' for name in names).encode('utf-8')
+    blobs=subprocess.check_output(['git','-C',str(root),'cat-file','--batch'],input=queries)
+    files={};cursor=0
+    for name in names:
+        end=blobs.index(b'\n',cursor)
+        _,kind,size=blobs[cursor:end].split()
+        if kind!=b'blob':raise ValueError('Expected a tracked file: '+name)
+        cursor=end+1;files[name]=blobs[cursor:cursor+int(size)];cursor+=int(size)+1
     records={}
     output.parent.mkdir(parents=True,exist_ok=True)
-    with zipfile.ZipFile(BytesIO(archive)) as repo,zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as bundle:
-        files={name for name in repo.namelist() if not name.endswith('/')}
-        if files!=names:raise ValueError('Git archive does not match the complete repository tree')
-        if not repo.read(REPORT).startswith(b'%PDF-'):raise ValueError('Final report must be a PDF')
-        with zipfile.ZipFile(BytesIO(repo.read(SLIDES))) as deck:
+    with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED) as bundle:
+        if not files[REPORT].startswith(b'%PDF-'):raise ValueError('Final report must be a PDF')
+        with zipfile.ZipFile(BytesIO(files[SLIDES])) as deck:
             if deck.testzip() is not None or 'ppt/presentation.xml' not in deck.namelist():
                 raise ValueError('Final slides must be a valid PPTX')
         for name in sorted(files):
-            info=copy(repo.getinfo(name));info.filename=REPO_FOLDER+name
-            data=repo.read(name);bundle.writestr(info,data)
+            data=files[name];bundle.writestr(REPO_FOLDER+name,data)
             records[REPO_FOLDER+name]=hashlib.sha256(data).hexdigest()
         for source,target in [('README.md','README.md'),(REPORT,Path(REPORT).name),(SLIDES,Path(SLIDES).name)]:
-            data=repo.read(source);bundle.writestr(target,data)
+            data=files[source];bundle.writestr(target,data)
             records[target]=hashlib.sha256(data).hexdigest()
     with zipfile.ZipFile(output) as bundle:
         if bundle.testzip() is not None:raise ValueError('Final ZIP integrity check failed')
