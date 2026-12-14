@@ -199,7 +199,7 @@ To package the report, slides and code together for Group 14's final submission:
 .\.venv\Scripts\python.exe scripts/build_final_submission.py
 ```
 
-This writes `artifacts/Group14_FinalProject.zip`. The large dataset and checkpoints stay outside the ZIP; the commands above rebuild the data and run the models.
+Run this from a Git checkout. It writes `artifacts/Group14_FinalProject.zip` with the complete committed repository inside `Weather-Forecasting-550-final-project-/`, plus another copy of the README, final report PDF and PowerPoint at the top level. The large dataset and checkpoints stay outside Git and the ZIP; the commands above rebuild the data and run the models.
 
 ## Tests
 
